@@ -211,17 +211,19 @@ let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:20,i
 const opening=()=>S.open?[S.W,S.H]:[S.ow,S.oh];
 function starter(){
   const [ow,oh]=opening();
-  const W=S.W, off=(W-ow)/2, y0=S.sh, mid=snap(W/2)-.25, rx=mid+T, top=Math.min(S.H-12,oh-12);
+  // drawers in a centre tower that they fill wall to wall, hanging space on both sides
+  const W=S.W, y0=S.sh, tw=Math.max(10,Math.min(22,ow-2,W-2*T-12)), lx=(W-tw)/2-T, rx=lx+T, side=W-rx-tw-T, top=Math.min(S.H-12,oh-12);
   S.items=[];
   const add=(t,o)=>S.items.push(make(t,o));
-  add('panel',{x:mid,y:y0,h:top-y0,d:16});
-  add('rod',{x:0,w:mid,y:38}); add('rod',{x:0,w:mid,y:Math.min(65,top-3)});
-  add('drawers',{x:rx,w:Math.max(10,off+ow-rx),y:y0,h:28,d:18});
-  add('shelf',{x:rx,w:W-rx,y:46,d:16}); add('shelf',{x:rx,w:W-rx,y:57,d:16});
+  add('panel',{x:lx,y:y0,h:top-y0,d:18});
+  add('panel',{x:rx+tw,y:y0,h:top-y0,d:18});
+  add('drawers',{x:rx,w:tw,y:y0,h:32,d:18});
+  add('shelf',{x:rx,w:tw,y:49,d:16}); add('shelf',{x:rx,w:tw,y:58,d:16});
+  for(const x of [0,rx+tw+T]){add('rod',{x,w:side,y:38});add('rod',{x,w:side,y:Math.min(65,top-3)})}
   add('shelf',{x:0,w:W,y:top,d:14});
 }
 function valid(s){return s&&s.v===2&&Array.isArray(s.items)&&s.W>0}
-try{const s=window.claude?.hot?.data?.v===2?window.claude.hot.data:JSON.parse(localStorage.getItem(KEY));if(valid(s))S=s;else starter()}catch{starter()}
+try{const s=window.claude?.hot?.data?.v===2?window.claude.hot.data:JSON.parse(localStorage.getItem(KEY));if(valid(s)){S=s;if(!window.claude?.hot?.data){const last=JSON.stringify(S);starter();if(JSON.stringify(S.items.map(({id,len,...i})=>i))!==JSON.stringify(JSON.parse(last).items.map(({id,len,...i})=>i)))undo.push(last);else S=JSON.parse(last)}}else starter()}catch{starter()}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?.(d=>{if(valid(d)){S=d;sel=null;render()}});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
