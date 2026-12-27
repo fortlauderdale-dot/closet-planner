@@ -42,7 +42,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
 <header><h1>Ella's Closet Planner <small style="font-size:12px;font-weight:400;color:var(--mute)">by Drew</small></h1><button id="undo" class="main" style="font-size:16px;font-weight:700;padding:8px 22px">↶ Undo</button></header>
-<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"></div></div>
+<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"><div id="saves"><button id="keep">Save layout</button><button id="compare">Compare</button><div id="minis"></div></div></div></div>
 <div class="row"><button id="front">Front view</button><button id="top">Top view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
 </div>
 <div id="cmp" hidden><div class="ih"><h1>Compare Layouts</h1><button id="cclose">Close</button></div><div class="mute">Pick up to 4.</div><div class="fit" id="cpick"></div><div id="cgrid"></div></div>
@@ -70,11 +70,16 @@ td,th{border-bottom:1px solid var(--line);padding:1px 3px;text-align:left;vertic
 .mute{color:var(--mute);font-size:11.5px;margin-top:4px}
 summary{cursor:pointer;font-size:12px;color:var(--mute)}
 [hidden]{display:none!important}
-#minis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:5px}
-#minis:empty{display:none}
-.mini{border:1px solid var(--line);border-radius:8px;overflow:hidden;text-align:center;font-size:11px}
-.mini img{display:block;width:100%;height:92px;object-fit:contain;background:var(--card);cursor:pointer}
-.mini .g2{gap:0}#side .mini button{border-width:1px 0 0;border-radius:0;font-size:11px;padding:3px 0}
+#view{position:relative}
+#saves{position:absolute;top:8px;right:8px;bottom:8px;width:92px;display:flex;flex-direction:column;gap:5px;z-index:1;pointer-events:none;overflow-y:auto}
+#saves>*,#minis>*{pointer-events:auto;flex:none}
+#saves button{padding:6px 4px;font-size:12px;border-radius:8px}
+#saves button:disabled{opacity:.55}
+#minis{display:flex;flex-direction:column;gap:5px;pointer-events:none}
+.mini{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--card);text-align:center;font-size:11px}
+.mini img{display:block;width:100%;height:80px;object-fit:contain;cursor:pointer}
+#saves .mini button{position:absolute;top:2px;right:2px;padding:0 5px;font-size:11px;line-height:17px}
+@media(max-width:820px){#saves{width:80px}.mini img{height:60px}}
 #cmp{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:12px}
 #cmp button{padding:6px 8px}
 #cpick{margin:6px 0;max-width:720px}
@@ -93,7 +98,6 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 <div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card"><select id="pick" aria-label="Pick a piece"></select><div class="mute">Click a piece to see its options next to the closet.</div><div id="warns"></div></div>
-<div class="card"><div class="ih"><h2>Saved Layouts</h2><span class="mute" id="savednote"></span></div><div class="g2"><button id="keep">Save this layout</button><button id="compare">Compare</button></div><div id="minis"></div></div>
 <div class="card"><h2>See-Through Walls</h2><div class="g4" id="wallb"></div><button id="nofront" style="width:100%;margin-top:5px">Remove front wall</button></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
 <button id="doormore" aria-expanded="false" style="width:100%;margin-top:5px">Door covering</button>
@@ -479,13 +483,12 @@ function minis(){
   const box=$('minis');box.innerHTML='';
   saved.forEach((v,i)=>{v.shot=v.shot||snapshot(v.state);
     const m=document.createElement('div');m.className='mini';
-    m.innerHTML=`<img src="${v.shot.img}" alt="${v.name}" title="Open ${v.name}">${v.name}<div class="g2"><button>Open</button><button>Delete</button></div>`;
-    const [open,del]=m.querySelectorAll('button');
-    open.onclick=m.querySelector('img').onclick=()=>loadLayout(v.state);
-    del.onclick=()=>{if(del.textContent==='Delete'){del.textContent='Sure?';setTimeout(()=>del.textContent='Delete',3000);return}saved.splice(i,1);keepSaved();minis()};
+    m.innerHTML=`<img src="${v.shot.img}" alt="${v.name}" title="Open ${v.name}">${v.name}<button aria-label="Delete ${v.name}">✕</button>`;
+    const del=m.querySelector('button');
+    m.querySelector('img').onclick=()=>loadLayout(v.state);
+    del.onclick=()=>{if(del.textContent==='✕'){del.textContent='Delete?';setTimeout(()=>del.textContent='✕',3000);return}saved.splice(i,1);keepSaved();minis()};
     box.appendChild(m)});
-  $('savednote').textContent=saved.length?`${saved.length} of 4`:'';
-  $('keep').disabled=saved.length>=4;$('keep').textContent=saved.length>=4?'Delete one to save':'Save this layout';
+  $('keep').disabled=saved.length>=4;$('keep').textContent=saved.length>=4?'4 of 4 saved':'Save layout';
   $('compare').disabled=!saved.length;
 }
 $('keep').onclick=()=>{let n=1;while(saved.some(v=>v.name==='Layout '+n))n++;saved.push({name:'Layout '+n,state:JSON.stringify(S)});keepSaved();minis()};
@@ -503,6 +506,7 @@ function compare(){
 }
 $('compare').onclick=()=>{picks=new Set(['On screen now',...saved.slice(0,3).map(v=>v.name)]);$('cmp').hidden=false;compare()};
 $('cclose').onclick=()=>{$('cmp').hidden=true};
+for(const ev of ['pointerdown','pointerup','wheel'])$('saves').addEventListener(ev,e=>e.stopPropagation());
 $('starter').onclick=()=>{mark();sel=null;starter();save();render()};
 $('clear').onclick=()=>{mark();sel=null;S.items=[];save();render()};
 $('undo').onclick=()=>{if(undo.length){S=JSON.parse(undo.pop());sel=null;save();render()}};
