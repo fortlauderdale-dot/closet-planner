@@ -65,7 +65,7 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 <div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card"><select id="pick" aria-label="Pick a piece"></select><div id="editor"></div><div id="warns"></div></div>
-<div class="card"><h2>Door Covering</h2><div class="fit" id="doorb"></div><div class="mute" id="doornote"></div><h2 style="margin-top:5px">See-Through Walls</h2><div class="g4" id="wallb"></div></div>
+<div class="card"><h2>Door Covering</h2><div class="fit" id="doorb"></div><div class="mute" id="doornote"></div><h2 style="margin-top:5px">See-Through Walls</h2><div class="g4" id="wallb"></div><button id="nofront" style="width:100%;margin-top:5px">Remove front wall</button></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
 <div id="sizes" hidden><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
 </div>
@@ -92,13 +92,15 @@ const snap=v=>Math.round(v*2)/2;
 let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:18,items:[]}, sel=null, undo=[], showC=true, showL=true;
 const clearW=()=>S.clear||{front:true};
 
+const opening=()=>S.open?[S.W,S.H]:[S.ow,S.oh];
 function starter(){
-  const W=S.W, off=(W-S.ow)/2, y0=S.sh, mid=snap(W/2)-.25, rx=mid+T, top=Math.min(S.H-12,S.oh-12);
+  const [ow,oh]=opening();
+  const W=S.W, off=(W-ow)/2, y0=S.sh, mid=snap(W/2)-.25, rx=mid+T, top=Math.min(S.H-12,oh-12);
   S.items=[];
   const add=(t,o)=>S.items.push(make(t,o));
   add('panel',{x:mid,y:y0,h:top-y0,d:16});
   add('rod',{x:0,w:mid,y:38}); add('rod',{x:0,w:mid,y:62});
-  add('drawers',{x:rx,w:Math.max(10,off+S.ow-rx),y:y0,h:28,d:18});
+  add('drawers',{x:rx,w:Math.max(10,off+ow-rx),y:y0,h:28,d:18});
   add('shelf',{x:rx,w:W-rx,y:46,d:16}); add('shelf',{x:rx,w:W-rx,y:57,d:16});
   add('shelf',{x:0,w:W,y:top,d:14});
 }
@@ -186,18 +188,18 @@ function draw(){
   box(room,1,H,D,-1,0,0,0xe2dbd3,true,see('left'));box(room,1,H,D,W,0,0,0xe2dbd3,true,see('right'));
   if(S.sh>0&&S.sd>0)box(room,W,S.sh,S.sd,0,0,0,0xcfc4b8);
   S.items.forEach(drawItem);
-  {const off=(W-S.ow)/2,o=see('front'),f=new THREE.Group();world.add(f);
-    box(f,off,H,.5,0,0,D,0x8d8278,true,o);box(f,off,H,.5,W-off,0,D,0x8d8278,true,o);box(f,S.ow,H-S.oh,.5,off,S.oh,D,0x8d8278,true,o);
-    const dk=S.door,DC=0xf7f4ef,h=S.oh-.5;
-    if(dk==='curtain'){box(f,S.ow+6,.7,.7,off-3,S.oh+1,D+1.2,0x8c8379);
-      for(const sx of [off-2,off+S.ow-4])for(let i=0;i<5;i++)box(f,1.3,S.oh,.6,sx+i*1.2,.5,D+(i%2?1.9:1),0xe7b9c6,false)}
-    if(dk==='accordion'||dk==='bifold'){const n=dk==='bifold'?2:8,pw=S.ow/n,ang=dk==='bifold'?1.45:1.3;let px=off,pz=D;
+  {const [ow,oh]=opening(),off=(W-ow)/2,o=see('front'),f=new THREE.Group();world.add(f);
+    if(!S.open){box(f,off,H,.5,0,0,D,0x8d8278,true,o);box(f,off,H,.5,W-off,0,D,0x8d8278,true,o);box(f,ow,H-oh,.5,off,oh,D,0x8d8278,true,o);}
+    const dk=S.door,DC=0xf7f4ef,h=Math.min(oh,H-1)-.5;
+    if(dk==='curtain'){box(f,ow+6,.7,.7,off-3,Math.min(oh+1,H-1),D+1.2,0x8c8379);
+      for(const sx of [off-2,off+ow-4])for(let i=0;i<5;i++)box(f,1.3,Math.min(oh,H-1.5),.6,sx+i*1.2,.5,D+(i%2?1.9:1),0xe7b9c6,false)}
+    if(dk==='accordion'||dk==='bifold'){const n=dk==='bifold'?2:8,pw=ow/n,ang=dk==='bifold'?1.45:1.3;let px=off,pz=D;
       for(let i=0;i<n;i++){const a=(i%2?1:-1)*ang,dx=Math.cos(a)*pw,dz=-Math.sin(a)*pw,q=new THREE.Group();box(q,pw,h,dk==='bifold'?1:.4,0,0,0,DC);q.position.set(px,.5,pz);q.rotation.y=a;f.add(q);px+=dx;pz+=dz}}
-    if(dk==='doors')for(const [hx,a] of [[off,-1.75],[off+S.ow,Math.PI+1.75]]){const q=new THREE.Group();box(q,S.ow/2,h,1,0,0,-.5,DC);box(q,.7,3,2.4,S.ow/2-2.5,36,-1.2,0x8c8379,false);q.position.set(hx,.5,D+.5);q.rotation.y=a;f.add(q)}
-    if(dk==='sliding')for(let i=0;i<2;i++){const pw=S.ow/2+1;box(f,pw,h,.8,off+i*2,.5,D+.7+i,DC);box(f,.7,6,.3,off+i*2+pw-2.5,36,D+1.5+i,0x8c8379,false)}
-    if(dk==='barn'){const pw=S.ow+4,bx=off-pw+4;box(f,pw+S.ow+2,1.5,.6,bx,S.oh+3,D+1,0x3d3a37);box(f,pw,S.oh+1,1.2,bx,.5,D+1.8,0xb08d63);for(const y of [8,S.oh/2,S.oh-10])box(f,pw,4,.3,bx,y,D+3,0x9a7850,false);box(f,1,8,1,bx+pw-4,36,D+3.3,0x3d3a37,false)}
+    if(dk==='doors')for(const [hx,a] of [[off,-1.75],[off+ow,Math.PI+1.75]]){const q=new THREE.Group();box(q,ow/2,h,1,0,0,-.5,DC);box(q,.7,3,2.4,ow/2-2.5,36,-1.2,0x8c8379,false);q.position.set(hx,.5,D+.5);q.rotation.y=a;f.add(q)}
+    if(dk==='sliding')for(let i=0;i<2;i++){const pw=ow/2+1;box(f,pw,h,.8,off+i*2,.5,D+.7+i,DC);box(f,.7,6,.3,off+i*2+pw-2.5,36,D+1.5+i,0x8c8379,false)}
+    if(dk==='barn'){const pw=ow+4,bx=off-pw+4;box(f,pw+ow+2,1.5,.6,bx,oh+3,D+1,0x3d3a37);box(f,pw,oh+1,1.2,bx,.5,D+1.8,0xb08d63);for(const y of [8,oh/2,oh-10])box(f,pw,4,.3,bx,y,D+3,0x9a7850,false);box(f,1,8,1,bx+pw-4,36,D+3.3,0x3d3a37,false)}
     f.traverse(n=>n.raycast=()=>{})}
-  if(showL){label(fr(S.ow)+' opening',W/2,S.oh,D+1);label(fr(W)+' wide',W/2,H+4,0);label(fr(H)+' tall',-7,H/2,D);label(fr(D)+' deep',W+2,-4,D/2)}
+  if(showL){if(!S.open)label(fr(S.ow)+' opening',W/2,S.oh,D+1);label(fr(W)+' wide',W/2,H+4,0);label(fr(H)+' tall',-7,H/2,D);label(fr(D)+' deep',W+2,-4,D/2)}
   frame();
 }
 function frame(){
@@ -275,8 +277,8 @@ function warnings(){
       for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&q.d>p.d-6){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);break}
     }
   }
-  const off=(S.W-S.ow)/2;
-  for(const p of a)if(p.type==='drawers'&&(p.x<off-.05||p.x+p.w>off+S.ow+.05))out.push('Drawers would hit the door frame when opened.');
+  const [ow]=opening(),off=(S.W-ow)/2;
+  for(const p of a)if(p.type==='drawers'&&(p.x<off-.05||p.x+p.w>off+ow+.05))out.push('Drawers would hit the door frame when opened.');
   return [...new Set(out)];
 }
 function supply(){
@@ -315,6 +317,7 @@ function render(){
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
   document.querySelectorAll('[data-age]').forEach(b=>b.classList.toggle('on',+b.dataset.age===age[0]));
   $('agenote').textContent=`Clothes hang ${age[0]}" below the bar. Keep bars ${age[2]}" apart, and the lowest bar ${age[0]+Math.ceil(S.sh)+(age[0]<40?2:0)}" or more off the floor.`;
+  $('nofront').classList.toggle('on',!!S.open);$('nofront').textContent=S.open?'Front wall removed (tap to restore)':'Remove front wall';
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
   document.querySelectorAll('[data-wall]').forEach(b=>b.classList.toggle('on',!!clearW()[b.dataset.wall]));
   $('doornote').textContent=DOORS[S.door][1];
@@ -334,6 +337,7 @@ for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button
 for(const [k,v] of Object.entries(WALLS)){const b=document.createElement('button');b.textContent=v;b.dataset.wall=k;b.onclick=()=>{mark();S.clear={...clearW(),[k]:!clearW()[k]};save();render()};$('wallb').appendChild(b)}
 const AGES=[[18,'0 to 1 yr',24],[24,'1 to 4 yrs',28],[30,'5 to 10 yrs',34],[42,'Adult',44]];
 for(const [L,name] of AGES){const b=document.createElement('button');b.textContent=name;b.dataset.age=L;b.onclick=()=>{mark();S.len=L;save();render()};$('ageb').appendChild(b)}
+$('nofront').onclick=()=>{mark();S.open=!S.open;save();render()};
 $('pick').onchange=e=>{sel=+e.target.value||null;render()};
 const tab=n=>{for(const i of [1,2]){$('p'+i).style.display=i===n?(i===1?'contents':''):'none';$('p'+i).hidden=i!==n;$('t'+i).classList.toggle('on',i===n)}};
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
