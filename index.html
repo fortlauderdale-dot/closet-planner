@@ -84,7 +84,7 @@ td,th{border-bottom:1px solid var(--line);padding:1px 3px;text-align:left;vertic
 .mute{color:var(--mute);font-size:11.5px;margin-top:4px}
 summary{cursor:pointer;font-size:12px;color:var(--mute)}
 [hidden]{display:none!important}
-#warns:empty{display:none!important}
+#warns:empty,#filemsg:empty{display:none!important}
 #warns .warn:first-child{margin-top:0}
 .mini input{width:100%;cursor:text;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;text-align:center;font-size:11px;padding:2px}
 #details{position:fixed;inset:0;z-index:20;overflow:auto;padding:12px 16px;background:#fff;color:#222}
@@ -171,10 +171,10 @@ body.phone #cpick button{min-width:0}
 <div class="card" id="warns"></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
 <div class="g2" style="margin-top:5px"><button id="doormore" aria-expanded="false">Door covering</button><button id="nofront">Remove front wall</button></div>
-<div id="doorbox" hidden><div class="fit" id="doorb" style="margin-top:5px"></div><div class="mute" id="doornote"></div></div>
+<div id="doorbox" hidden><div class="fit" id="doorb" style="margin-top:5px"></div></div>
 <div id="sizes" hidden><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
 </div>
-<div class="card"><button id="bdetails" class="main" style="width:100%">Build details</button><div class="g2" style="margin-top:5px"><button id="send">Save layout file</button><button id="openf">Open layout file</button></div><input type="file" id="pickfile" accept=".json,application/json" hidden><div class="mute" id="filemsg">To share a layout, save the file and attach it to an email.</div></div>
+<div class="card"><button id="bdetails" class="main" style="width:100%">Build details</button><div class="g2" style="margin-top:5px"><button id="send">Save layout file</button><button id="openf">Open layout file</button></div><input type="file" id="pickfile" accept=".json,application/json" hidden><div class="mute" id="filemsg"></div></div>
 </div>
 </div>
 <script type="module">
@@ -537,7 +537,7 @@ function editor(){
   if(it.type==='bin'){}else if(!org)f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
   if(it.bin&&it.type!=='bin'){for(const k of ['w','h']){const i=f.findIndex(a=>a[0]===k);if(i>=0)f.splice(i,1)}if(it.type==='tower')f.push(['cols','Across',1])}
-  el.innerHTML=`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${org?`Each cubby: ${fr(BOX[it.size][1])} W x ${fr(BOX[it.size][2])} H x ${fr(BOX[it.size][3])} D.`:`Fits ${Math.floor(it.w/(BOX[it.size||'men'][1]+.25))} across. Box: ${fr(BOX[it.size||'men'][1])} W x ${fr(BOX[it.size||'men'][2])} H x ${fr(BOX[it.size||'men'][3])} L.`}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${fr(it.w)} W x ${fr(it.h)} H x ${fr(it.d)} D.</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  el.innerHTML=`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
   const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
   el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
@@ -608,10 +608,8 @@ function fixAll(){
     S.items=keep.filter(o=>o!==out.c&&o.on!==out.c.id);removed.push(TYPES[out.c.type].name.toLowerCase());
   }
   sync();save();
-  fixNote=[moved?'Moved pieces to open spots.':'',removed.length?`No room for: ${removed.join(', ')}.`:'',moved||removed.length?'Undo puts it back.':''].filter(Boolean).join(' ');
   render();
 }
-let fixNote='';
 function supply(){
   const cut=new Map(),buy=new Map();let a34=0,a12=0,a14=0;
   const dims=new Map();
@@ -654,8 +652,8 @@ function pack(list,t){
 let text='';
 function render(){
   S.items.forEach(clamp);sync();save();draw();editor();
-  const bad=warnings();$('warns').innerHTML=bad.map(w=>`<p class="warn">${w}</p>`).join('')+(bad.length?'<button id="fixit" class="main" style="width:100%;margin-top:5px">Fix it for me</button>':'')+(fixNote?`<div class="mute">${fixNote}</div>`:'');
-  fixNote='';if(bad.length)$('fixit').onclick=fixAll;
+  const bad=warnings();$('warns').innerHTML=bad.map(w=>`<p class="warn">${w}</p>`).join('')+(bad.length?'<button id="fixit" class="main" style="width:100%;margin-top:5px">Fix it for me</button>':'');
+  if(bad.length)$('fixit').onclick=fixAll;
   const s=supply();
   text=`Ella's Closet (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
@@ -663,7 +661,6 @@ function render(){
   if($('agesel'))$('agesel').value=age[0];
   $('nofront').classList.toggle('on',!!S.open);$('nofront').textContent=S.open?'Restore front wall':'Remove front wall';
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
-  $('doornote').textContent=DOORS[S.door][1];
   for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd']])$(i).value=S[k];
 }
 for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);save()}render()};
@@ -689,7 +686,6 @@ function buildSheet(){
   $('sheet').innerHTML=`<h1>Ella's Closet: ${esc(layoutName())}</h1><p>${fr(S.W)} wide, ${fr(S.H)} tall, ${fr(S.D)} deep</p>
   <div class="cols"><img src="${img}" alt="Front view"><div><h2>Where Each Piece Goes</h2><table><tr><th>Piece</th><th>From floor</th><th>From left</th><th>Width</th></tr>${at.map(i=>`<tr><td>${TYPES[i.type].name}</td><td>${fr(i.y)}</td><td>${fr(i.x)}</td><td>${fr(i.w)}</td></tr>`).join('')}</table></div></div>
   <h2>Shopping List And Cost Estimate</h2><table><tr><th>Qty</th><th>Item</th><th>Price each</th><th>Cost</th></tr>${v.buy.map(([k,q])=>{const p=priceOf(k);return `<tr><td>${q}</td><td>${k}</td><td>$<input data-price="${esc(p.key)}" type="number" min="0" step="0.5" value="${p.each}"></td><td>${money(q*p.each)}</td></tr>`}).join('')}<tr><th></th><th>Total</th><th></th><th>${money(totalCost(v.buy))}</th></tr></table>
-  <p class="note">Prices are estimates. Change any price to match the store. Tax and paint are not included.</p>
   <h2>Cut Diagram</h2>${v.plans.map(diagram).join('')||'<p>Nothing to cut.</p>'}
   <h2>Cut List</h2><table><tr><th>#</th><th>Qty</th><th>Piece</th><th>Stock</th><th>Size</th></tr>${v.cut.map(([q,n,t,l,w],i)=>`<tr><td>${i+1}</td><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`;
   $('sheet').querySelectorAll('[data-price]').forEach(i=>i.onchange=()=>{const n=parseFloat(i.value);if(n>=0){prices[i.dataset.price]=n;try{localStorage.setItem('closet-prices',JSON.stringify(prices))}catch{}}buildSheet()});
@@ -707,7 +703,7 @@ $('copy').onclick=async e=>{try{await navigator.clipboard.writeText(text);e.targ
 $('sheetfile').onclick=()=>{const c=$('sheet').cloneNode(true);c.querySelectorAll('input').forEach(i=>i.replaceWith(i.getAttribute('value')));
   saveFile('Ella closet build sheet.html',`<!doctype html><meta charset="utf-8"><title>Ella's Closet build sheet</title><style>body{font:14px system-ui,sans-serif;margin:20px;color:#222}${$('sheetcss').textContent.replace(/#sheet /g,'')}</style>${c.innerHTML}`,'text/html')};
 $('send').onclick=async()=>{const name=layoutName(),ok=await saveFile(`Ella closet ${tidy(name)}.json`,JSON.stringify({app:'ella-closet',name,state:JSON.parse(JSON.stringify(S))}),'application/json');
-  $('filemsg').textContent=ok?'Saved. Attach that file to an email.':'The file was not saved.'};
+  $('filemsg').textContent=ok?'':'The file was not saved.'};
 // only known pieces and plain numbers are read from a file
 function cleanState(o){
   if(!o||!Array.isArray(o.items))throw 0;const num=(v,d)=>Number.isFinite(+v)?+v:d;
@@ -729,7 +725,7 @@ $('pickfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
   try{if(f.size>200000)throw 0;const o=JSON.parse(await f.text());if(o.app!=='ella-closet')throw 0;
     const state=JSON.stringify(cleanState(o.state));loadLayout(state);
     let msg='Opened it on screen.';
-    if(saved.length<4){const name=freeName(tidy(o.name)||'Shared layout');saved.push({name,state:JSON.stringify(S)});keepSaved();minis();msg=`Opened and saved as ${name}.`}
+    if(saved.length<4){const name=freeName(tidy(o.name)||'Shared layout');saved.push({name,state:JSON.stringify(S)});keepSaved();minis();msg=''}
     $('filemsg').textContent=msg;
   }catch{$('filemsg').textContent='That is not a closet layout file.'}
 };
