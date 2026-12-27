@@ -55,7 +55,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
 <header><h1>Ella's Closet Planner <small style="font-size:12px;font-weight:400;color:var(--mute)">by Drew</small></h1><button id="undo" class="main" style="font-size:14px;font-weight:700;padding:0 14px;height:26px;line-height:1;flex:none">↶ Undo</button></header>
-<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"><div id="views"><button id="front">Front view</button><button id="top">Top view</button></div><div id="saves"><button id="compare">Compare</button><div id="minis"></div></div></div></div>
+<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"><div id="views"><button id="front">Front view</button><button id="top">Top view</button><button id="clear">Clear</button></div><div id="saves"><button id="compare">Compare</button><div id="minis"></div></div></div></div>
 <div class="row"><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
 </div>
 <div id="cmp" hidden><div id="chead"><div id="cpick"></div><button id="cclose" class="main">✕ Close</button></div><div id="cgrid"></div></div>
@@ -171,13 +171,13 @@ body.phone #cgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-col
 body.phone #cgrid canvas{height:40vh}
 body.phone #cpick button{min-width:0}
 @media(min-width:700px){body.phone #cgrid{grid-auto-columns:calc(25% - 6px)}body.phone .mini{height:150px}body.phone #add{grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media(orientation:landscape) and (max-height:500px){body.phone header h1{font-size:14px}}
+@media(orientation:landscape) and (max-height:500px){body.phone header h1{font-size:14px}body.phone #add{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(orientation:landscape){body.phone .wrap{flex-direction:row}body.phone #side{width:44%;height:auto}body.phone #cgrid canvas{height:52vh}}
 </style>
 <div id="p1" style="display:contents">
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card" id="warns"></div>
-<div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
+<div class="card"><div class="g2"><button id="starter">Starter layout</button><button id="more" aria-expanded="false">Sizes</button></div>
 <div class="g2" style="margin-top:5px"><button id="doormore" aria-expanded="false">Door covering</button><button id="nofront">Remove front wall</button></div>
 <div id="doorbox" hidden><div class="fit" id="doorb" style="margin-top:5px"></div></div>
 <div id="sizes" hidden><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
@@ -210,17 +210,10 @@ let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:20,i
 
 const opening=()=>S.open?[S.W,S.H]:[S.ow,S.oh];
 function starter(){
-  const [ow,oh]=opening();
-  // drawers in a centre tower that they fill wall to wall, hanging space on both sides
-  const W=S.W, y0=S.sh, tw=Math.max(10,Math.min(22,ow-2,W-2*T-12)), lx=(W-tw)/2-T, rx=lx+T, side=W-rx-tw-T, top=Math.min(S.H-12,oh-12);
-  S.items=[];
-  const add=(t,o)=>S.items.push(make(t,o));
-  add('panel',{x:lx,y:y0,h:top-y0,d:18});
-  add('panel',{x:rx+tw,y:y0,h:top-y0,d:18});
-  add('drawers',{x:rx,w:tw,y:y0,h:32,d:18});
-  add('shelf',{x:rx,w:tw,y:49,d:16}); add('shelf',{x:rx,w:tw,y:58,d:16});
-  for(const x of [0,rx+tw+T]){add('rod',{x,w:side,y:38});add('rod',{x,w:side,y:Math.min(65,top-3)})}
-  add('shelf',{x:0,w:W,y:top,d:14});
+  // one rod across, sized for 0 to 1 yr, ready to build from
+  const oh=opening()[1], top=Math.min(S.H-12,oh-12);
+  S.items=[make('rod',{x:0,w:S.W,y:Math.min(65,top-3),len:AGES[0][0]})];
+  S.len=AGES[0][0];
 }
 function valid(s){return s&&s.v===2&&Array.isArray(s.items)&&s.W>0}
 try{const s=window.claude?.hot?.data?.v===2?window.claude.hot.data:JSON.parse(localStorage.getItem(KEY));if(valid(s)){S=s;if(!window.claude?.hot?.data){const last=JSON.stringify(S);starter();if(JSON.stringify(S.items.map(({id,len,...i})=>i))!==JSON.stringify(JSON.parse(last).items.map(({id,len,...i})=>i)))undo.push(last);else S=JSON.parse(last)}}else starter()}catch{starter()}
