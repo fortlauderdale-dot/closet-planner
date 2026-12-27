@@ -22,6 +22,12 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
 </style>
 </head>
 <body>
+<style id="sheetcss">
+#sheet h1{font-size:20px;margin:6px 0}#sheet h2{font-size:15px;margin:16px 0 6px}#sheet p{margin:4px 0}
+#sheet table{width:auto;border-collapse:collapse;font-size:13px}#sheet td,#sheet th{border:1px solid #ccc;padding:3px 8px;text-align:left}
+#sheet .cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}#sheet img{width:240px}
+#sheet figure{margin:0 0 12px;break-inside:avoid}#sheet figcaption{font-weight:700;margin-bottom:3px}#sheet svg{width:100%;max-width:820px;height:auto}
+</style>
 <div class="wrap">
 <div id="left">
 <style>
@@ -46,6 +52,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 <div class="row"><button id="front">Front view</button><button id="top">Top view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
 </div>
 <div id="cmp" hidden><div id="chead"><div id="cpick"></div><button id="cclose" class="main">✕ Close</button></div><div id="cgrid"></div></div>
+<div id="details" hidden><div id="dhead"><button id="dclose" class="main">✕ Close</button><button id="print">Print</button><button id="sheetfile">Save sheet file</button><button id="copy">Copy list</button></div><div id="sheet"></div></div>
 <div id="split" role="separator" aria-orientation="vertical" title="Drag to resize. Double-click to reset." tabindex="0"></div>
 <div id="side">
 <style>
@@ -70,7 +77,14 @@ td,th{border-bottom:1px solid var(--line);padding:1px 3px;text-align:left;vertic
 .mute{color:var(--mute);font-size:11.5px;margin-top:4px}
 summary{cursor:pointer;font-size:12px;color:var(--mute)}
 [hidden]{display:none!important}
-#view{position:relative}
+.mini input{width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;text-align:center;font-size:11px;padding:2px}
+#details{position:fixed;inset:0;z-index:20;overflow:auto;padding:12px 16px;background:#fff;color:#222}
+#details button{color:#222;background:#fff;border-color:#bbb;padding:8px 14px}#details button.main{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700}
+#dhead{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:-12px;background:#fff;padding:8px 0;z-index:2}
+#sheet{max-width:900px}
+#sheet input{width:70px;background:#fff;color:#222;border:1px solid #bbb;padding:2px 4px}
+@media print{.wrap{display:block!important;height:auto!important}.wrap>:not(#details),#dhead,#sheet .note{display:none!important}#details{position:static;overflow:visible;padding:0}#sheet input{border:0;width:52px}}
+#view{position:relative;background:linear-gradient(#f7efe9 0%,#fbf8f4 55%,#efe4d8 100%)}
 #saves{position:absolute;top:8px;right:8px;bottom:8px;width:92px;display:flex;flex-direction:column;gap:5px;z-index:1;pointer-events:none;overflow-y:auto}
 #saves>*,#minis>*{pointer-events:auto;flex:none}
 #saves button{padding:6px 4px;font-size:12px;border-radius:8px}
@@ -87,7 +101,7 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 #cpick{display:flex;flex-wrap:wrap;gap:6px}
 #cpick button{min-width:110px}
 #cgrid{display:grid;gap:8px;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));max-width:1600px}
-#cgrid canvas{display:block;width:100%;height:max(220px,calc(100vh - 290px));object-fit:contain;touch-action:none;cursor:grab}
+#cgrid canvas{display:block;width:100%;height:max(200px,calc(100vh - 320px));object-fit:contain;touch-action:none;cursor:grab}
 #cgrid table{width:auto;margin:4px auto 6px;font-size:13px}
 #cgrid td{padding:1px 6px}
 #cgrid td+td{text-align:right;font-weight:700}
@@ -99,7 +113,6 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 #stage{flex:1;height:auto;min-height:0}
 #side{min-height:0;overflow-y:auto}}
 </style>
-<div class="tabs"><button id="t1" class="on">Design</button><button id="t2">Supply List</button></div>
 <div id="p1" style="display:contents">
 <div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
@@ -110,7 +123,7 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 <div id="doorbox" hidden><div class="fit" id="doorb" style="margin-top:5px"></div><div class="mute" id="doornote"></div></div>
 <div id="sizes" hidden><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
 </div>
-<div id="p2" class="card" hidden><button class="main" id="copy" style="width:100%;margin-bottom:6px">Copy list</button><div id="supply"></div></div>
+<div class="card"><button id="bdetails" class="main" style="width:100%">Build details</button><div class="g2" style="margin-top:5px"><button id="send">Save layout file</button><button id="openf">Open layout file</button></div><input type="file" id="pickfile" accept=".json,application/json" hidden><div class="mute" id="filemsg">To share a layout, save the file and attach it to an email.</div></div>
 </div>
 </div>
 <script type="module">
@@ -161,18 +174,64 @@ const view=$('view');
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2)); view.appendChild(R.domElement);
 const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(35,1,1,2000);
-scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a6a,2.1));
-const sun=new THREE.DirectionalLight(0xffffff,1.1); sun.position.set(40,120,120); scene.add(sun);
+R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+scene.add(new THREE.HemisphereLight(0xffffff,0xc2ae9a,2.15));
+const sun=new THREE.DirectionalLight(0xfff3e2,1.5); sun.position.set(-20,190,150); sun.target.position.set(24,40,8);
+sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-90,right:90,top:100,bottom:-90,near:20,far:420}); sun.shadow.bias=-.0006; sun.shadow.normalBias=.35; sun.shadow.radius=4;
+scene.add(sun,sun.target);
+const fillLight=new THREE.DirectionalLight(0xdfe8ff,.35); fillLight.position.set(120,60,90); scene.add(fillLight);
 let world=new THREE.Group(); scene.add(world);
 let yaw=.38,pitch=.14,zoom=1;
 
-const mat=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o});
+// textures are drawn once and shared
+const tex=(w,h,paint,rx=1,ry=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=8;t.userData.keep=true;return t};
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const grain=(k,w,h,base,line)=>{k.fillStyle=base;k.fillRect(0,0,w,h);for(let i=0;i<70;i++){const y=rnd()*h,a=rnd()*4;k.strokeStyle=line+(.05+rnd()*.16)+')';k.lineWidth=.6+rnd()*2.2;k.beginPath();k.moveTo(0,y);for(let x=0;x<=w;x+=32)k.lineTo(x,y+Math.sin(x/70+i)*a);k.stroke()}};
+const woodMap=tex(512,256,(k,w,h)=>grain(k,w,h,'#e3c59a','rgba(150,100,55,'));
+const woodUp=woodMap.clone();woodUp.center.set(.5,.5);woodUp.rotation=Math.PI/2;
+const floorMap=tex(512,512,(k,w,h)=>{for(let i=0;i<8;i++){k.save();k.translate(0,i*64);k.beginPath();k.rect(0,0,w,64);k.clip();grain(k,w,64,['#b98f66','#ad835c','#c09a72','#b48a61'][i%4],'rgba(90,55,30,');k.fillStyle='rgba(60,35,20,.35)';k.fillRect(0,62,w,2);k.fillRect((i*197)%w,0,2,64);k.restore()}},1,1);
+const clothMap=tex(64,64,(k,w,h)=>{k.fillStyle='#fff';k.fillRect(0,0,w,h);for(let i=0;i<700;i++){k.fillStyle=`rgba(0,0,0,${rnd()*.1})`;k.fillRect(rnd()*w,rnd()*h,2,1)}},.25,.25);
 const WOOD=0xd9b98c, WOOD2=0xc9a474, SEL=0xd36b91;
+const mat=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o});
+const shade=m=>{m.castShadow=!m.material.transparent;m.receiveShadow=true;return m};
+function outline(g,m,op){const l=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,30),new THREE.LineBasicMaterial({color:0x6b5139,transparent:true,opacity:op}));l.position.copy(m.position);l.rotation.copy(m.rotation);g.add(l)}
 function box(g,w,h,d,x,y,z,color,edges=true,o){
-  const geo=new THREE.BoxGeometry(w,h,d), m=new THREE.Mesh(geo,mat(color,o));
-  m.position.set(x+w/2,y+h/2,z+d/2); g.add(m);
-  if(edges){const l=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x6b5139,transparent:true,opacity:.55}));l.position.copy(m.position);g.add(l)}
+  const wood=color===WOOD||color===WOOD2;
+  const geo=new THREE.BoxGeometry(w,h,d), m=new THREE.Mesh(geo,mat(wood?(color===WOOD?0xffffff:0xe9ddcb):color,wood?{map:h>w?woodUp:woodMap,...o}:o));
+  m.position.set(x+w/2,y+h/2,z+d/2); g.add(shade(m));
+  if(edges)outline(g,m,o?.transparent?.18:.32);
   return m;
+}
+// a flat shape pushed out to a thickness, with softened edges
+function solid(g,pts,depth,color,o,bevel=.15){
+  const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));
+  const geo=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:2});
+  const m=new THREE.Mesh(geo,mat(color,o));g.add(shade(m));return m;
+}
+function rounded(w,h,r){const p=[];for(const [cx,cy,a] of [[w-r,h-r,0],[r,h-r,1],[r,r,2],[w-r,r,3]])for(let i=0;i<=4;i++){const t=(a+i/4)*Math.PI/2;p.push([cx+r*Math.cos(t),cy+r*Math.sin(t)])}return p}
+// one garment on a hanger, seen edge on from the front of the closet
+function garment(g,px,top,cd,len,color,kind,d){
+  const hw=cd/2, sh=Math.min(3,len*.16);
+  const outlines=[
+    [[-.12,0],[-hw,-sh],[-hw*.93,-sh-len*.26],[-hw*.68,-sh-len*.22],[-hw*.7,-len],[hw*.7,-len],[hw*.68,-sh-len*.22],[hw*.93,-sh-len*.26],[hw,-sh],[.12,0]],
+    [[-.12,0],[-hw*.72,-sh],[-hw*.42,-len*.42],[-hw*.95,-len],[hw*.95,-len],[hw*.42,-len*.42],[hw*.72,-sh],[.12,0]],
+    [[-.12,0],[-hw*.95,-sh],[-hw,-len*.82],[-hw*.72,-len*.84],[-hw*.66,-len],[hw*.66,-len],[hw*.72,-len*.84],[hw,-len*.82],[hw*.95,-sh],[.12,0]]];
+  const m=solid(g,outlines[kind],.55,color,{map:clothMap},.3);
+  m.rotation.y=Math.PI/2; m.position.set(px,top,d);
+  const metal=new THREE.MeshPhongMaterial({color:0xc9ccd2,shininess:80});
+  const hook=new THREE.Mesh(new THREE.TorusGeometry(.85,.11,6,16,Math.PI*1.45),metal);
+  hook.rotation.set(0,Math.PI/2,-.35); hook.position.set(px+.28,top+1.55,d); g.add(hook);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,1,6),metal); stem.position.set(px+.28,top+.45,d); g.add(stem);
+}
+// a little pair of shoes, toes toward the front, inside a w wide by len deep space
+function shoes(g,x,y,z,w,len,ht,color){
+  const sw=Math.min(w*.43,2.6), l=len*.92;
+  for(const i of [0,1]){
+    const q=new THREE.Group();g.add(q);q.position.set(x+w/2+(i?.12:-sw-.12),y,z+(len-l)/2);
+    const side=(pts,c,wd,off)=>{const m=solid(q,pts,wd,c,{},Math.min(.3,sw*.14));m.rotation.y=-Math.PI/2;m.position.x=off+wd};
+    side([[0,0],[l,0],[l,ht*.16],[0,ht*.2]],0xf6f2ea,sw,0);
+    side([[l*.04,ht*.18],[l*.97,ht*.15],[l*.9,ht*.4],[l*.62,ht*.48],[l*.45,ht*.82],[l*.3,ht*.66],[l*.1,ht*.78],[l*.04,ht*.55]],color,sw*.84,sw*.08);
+  }
 }
 function label(text,x,y,z){
   const c=document.createElement('canvas'),k=c.getContext('2d');
@@ -193,22 +252,26 @@ function drawItem(it){
   if(it.type==='panel')box(g,T,h,d,x,y,0,c);
   if(legged(it))for(const lx of it.type==='panel'?[x]:[x,x+w-T])box(g,T,y,d-S.sd,lx,0,S.sd,c);
   if(it.type==='rod'){
-    const r=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,w,16),mat(on?SEL:0xb9bec4));
-    r.rotation.z=Math.PI/2; r.position.set(x+w/2,y,d); g.add(r);
-    box(g,.4,2.4,2.4,x,y-1.2,d-1.2,c2);box(g,.4,2.4,2.4,x+w-.4,y-1.2,d-1.2,c2);
+    const r=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,w,24),new THREE.MeshPhongMaterial({color:on?SEL:0xc4c9d0,specular:0xffffff,shininess:90}));
+    r.rotation.z=Math.PI/2; r.position.set(x+w/2,y,d); g.add(shade(r));
+    for(const fx of [x+.2,x+w-.2]){const f=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.35,.4,20),r.material.clone());f.rotation.z=Math.PI/2;f.position.set(fx,y,d);g.add(shade(f))}
     box(g,w,3,9,x,y-1.5,d-4.5,0,false,{transparent:true,opacity:0,depthWrite:false});
-    if(showC){const cols=[0xf2a7bb,0xfff1d6,0xa9cfc0,0xc6b4e3,0xf6c99f,0xaac7e8];
-      const L=+S.len, cw=Math.min(L*.6,S.D-2);
-      for(let i=0,px=x+2;px<x+w-2;px+=2.6,i++){
-        box(g,.7,L-3.6,cw,px,y+.65-L,d-cw/2,cols[i%6],false);
-        box(g,.25,2,.25,px+.2,y-2.6,d,0x999999,false);
+    if(showC){const cols=[0xf2a7bb,0xfff1d6,0xa9cfc0,0xc6b4e3,0xf6c99f,0xaac7e8,0xffffff,0xe98f98];
+      const L=+S.len, cw=Math.min(L*.62,S.D-3);
+      for(let i=0,px=x+1.6;px<x+w-2;px+=2.45,i++){
+        const short=[1,.86,.95,.8,1,.9,.84][i%7];
+        garment(g,px,y-1.1,cw*(i%3?1:.94),(L-4.2)*short,cols[(i*3)%8],[0,1,2,0,1][i%5],d);
       }}
   }
   if(it.type==='drawers'){
     box(g,T,h,d,x,y,0,c);box(g,T,h,d,x+w-T,y,0,c);box(g,w-2*T,T,d,x+T,y+h-T,0,c);box(g,w-2*T,T,d,x+T,y,0,c);box(g,w-2*T,h,.25,x+T,y,0,c2,false);
     const fh=h/it.n;
-    for(let i=0;i<it.n;i++){box(g,w-.25,fh-.25,T,x+.125,y+i*fh+.125,d,on?SEL:0xf4efe8);
-      box(g,Math.min(5,w/3),.6,.8,x+w/2-Math.min(5,w/3)/2,y+i*fh+fh/2,d+T,0x8c8379,false)}
+    for(let i=0;i<it.n;i++){
+      const f=solid(g,rounded(w-.55,fh-.55,.3),T-.3,on?SEL:0xfbf8f3,{},.15);f.position.set(x+.275,y+i*fh+.275,d+.15);
+      const pw=Math.min(6,w/3),metal=new THREE.MeshPhongMaterial({color:0xb08d57,specular:0xffffff,shininess:70});
+      const bar=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,pw,12),metal);bar.rotation.z=Math.PI/2;bar.position.set(x+w/2,y+i*fh+fh*.62,d+T+.75);g.add(shade(bar));
+      for(const px of [-pw*.38,pw*.38]){const post=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.75,8),metal);post.rotation.x=Math.PI/2;post.position.set(x+w/2+px,y+i*fh+fh*.62,d+T+.35);g.add(post)}
+    }
   }
   if(it.type==='tower'){
     box(g,T,h,d,x,y,0,c);box(g,T,h,d,x+w-T,y,0,c);box(g,w-2*T,h,.25,x+T,y,0,c2,false);
@@ -218,32 +281,42 @@ function drawItem(it){
   if(it.type==='shoe'){
     const s=new THREE.Group(); box(s,w,T,d,-w/2,-T/2,-d/2,c); box(s,w,1.25,.5,-w/2,T/2,d/2-.5,c2);
     const [,bw,bh,bl]=BOX[it.size||'men'];
-    if(showC){const cols=[0xf2a7bb,0x9fb8d6,0xf4f0ea,0xa9cfc0],n=Math.floor(w/(bw+.25));for(let i=0;i<n;i++)box(s,bw,bh,Math.min(d,bl)-.5,-w/2+i*(bw+.25),T/2,-d/2,cols[i%4],false)}
+    if(showC){const cols=[0xf2a7bb,0x7f9fc4,0xc8a27c,0x93bfae],n=Math.floor(w/(bw+.25));for(let i=0;i<n;i++)shoes(s,-w/2+i*(bw+.25),T/2,-d/2,bw,Math.min(d,bl)-.5,bh*.8,cols[i%4])}
     s.rotation.x=it.flat?0:.22; s.position.set(x+w/2,y+(it.flat?T/2:d*.11+T),d/2); g.add(s);
   }
   if(it.type==='organizer'){const [,cw,ch]=BOX[it.size];
     for(let j=0;j<=it.rows;j++)box(g,w,.5,d,x,y+j*(ch+.5),0,c);
     for(let i=0;i<=it.cols;i++)box(g,.5,h,d,x+i*(cw+.5),y,0,c);
     box(g,w,h,.25,x,y,0,c2,false);
-    if(showC){const cols=[0xf2a7bb,0x9fb8d6,0xf4f0ea,0xa9cfc0];for(let i=0;i<it.cols;i++)for(let j=0;j<it.rows;j++)for(const side of [.29,.71])box(g,cw*.32,ch*.45,d*.72,x+.5+i*(cw+.5)+cw*side-cw*.16,y+.5+j*(ch+.5),d*.2,cols[(i+j)%4],false)}}
-  if(it.type==='bin'){g.position.z=zo(it);box(g,w,h,d,x,y,0,on?SEL:0xb7c4b4);box(g,w/3,1.2,.2,x+w/3,y+h-3,d,0x5f6b5d,false)}
-  if(it.type==='hooks'){box(g,w,h,T,x,y,0,c);for(let i=0;i<it.n;i++){const px=x+w*(i+.5)/it.n;box(g,.6,.6,2.5,px-.3,y+1,T,0x55504a,false);box(g,.6,1.6,.6,px-.3,y+1,T+2.2,0x55504a,false)}}
+    if(showC){const cols=[0xf2a7bb,0x7f9fc4,0xc8a27c,0x93bfae];for(let i=0;i<it.cols;i++)for(let j=0;j<it.rows;j++)shoes(g,x+.5+i*(cw+.5)+.1,y+.5+j*(ch+.5),d*.12,cw-.2,d*.82,ch*.72,cols[(i+j*3)%4])}}
+  if(it.type==='bin'){g.position.z=zo(it);
+    const col=on?SEL:[0xc3d0bf,0xe8cfd2,0xd9d2c3][(it.id||0)%3];
+    const m=solid(g,rounded(w-.5,h-.5,1),d-.5,col,{map:clothMap},.25);m.position.set(x+.25,y+.25,.25);outline(g,m,.18);
+    solid(g,rounded(w*.4,Math.min(2,h*.22),.7),.2,0xa97f55,{},.08).position.set(x+w*.3,y+h*.66,d);
+  }
+  if(it.type==='hooks'){box(g,w,h,T,x,y,0,c);for(let i=0;i<it.n;i++){const px=x+w*(i+.5)/it.n;box(g,.6,.6,2.5,px-.3,y+1,T,0xb08d57,false);box(g,.6,1.6,.6,px-.3,y+1,T+2.2,0xb08d57,false)}}
   if(showL&&on)label(`${TYPES[it.type].name}  ${fr(it.type==='panel'?h:w)}${it.type==='panel'?' tall':' wide'}, ${fr(y)} up`,x+w/2,y+(it.type==='rod'?4:h+4),d+2);
 }
-function dispose(o){o.traverse(n=>{n.geometry?.dispose();if(n.material){n.material.map?.dispose();n.material.dispose()}})}
+function dispose(o){o.traverse(n=>{n.geometry?.dispose();if(n.material){if(!n.material.map?.userData.keep)n.material.map?.dispose();n.material.dispose()}})}
 function draw(){
   sync();
   dispose(world); scene.remove(world); world=new THREE.Group(); scene.add(world);
   const {W,H,D}=S, room=new THREE.Group(); world.add(room);
-  box(room,W+2,1,D,-1,-1,0,0xa88a6a);
-  const see=k=>clearW()[k]?{transparent:true,opacity:.14,depthWrite:false}:undefined;
+  const fm=box(room,W+2,1,D,-1,-1,0,0xffffff,false,{map:floorMap});fm.castShadow=false;
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(W+44,D+40),new THREE.MeshLambertMaterial({map:floorMap}));
+  ground.rotation.x=-Math.PI/2;ground.position.set(W/2,-1.02,D/2+8);ground.receiveShadow=true;ground.raycast=()=>{};
+  const fade=tex(256,256,(k,w,h)=>{const gr=k.createRadialGradient(w/2,h/2,w*.2,w/2,h/2,w*.5);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#000');k.fillStyle=gr;k.fillRect(0,0,w,h)});
+  fade.userData.keep=false;ground.material.alphaMap=fade;ground.material.transparent=true;room.add(ground);
+  const see=k=>clearW()[k]?{transparent:true,opacity:k==='front'?.07:.16,depthWrite:false}:undefined;
   const wg=k=>{const g=new THREE.Group();g.userData.wall=k;room.add(g);return g};
-  box(wg('back'),W,H,1,0,0,-1,0xede8e2,true,see('back'));
-  box(wg('left'),1,H,D,-1,0,0,0xe2dbd3,true,see('left'));box(wg('right'),1,H,D,W,0,0,0xe2dbd3,true,see('right'));
-  if(S.sh>0&&S.sd>0)box(room,W,S.sh,S.sd,0,0,0,0xcfc4b8);
+  box(wg('back'),W,H,1,0,0,-1,0xf6efe8,true,see('back'));
+  box(wg('left'),1,H,D,-1,0,0,0xefe6dd,true,see('left'));box(wg('right'),1,H,D,W,0,0,0xefe6dd,true,see('right'));
+  if(S.sh>0&&S.sd>0)box(room,W,S.sh,S.sd,0,0,0,0xe6ddd2);
   S.items.forEach(drawItem);
   {const [ow,oh]=opening(),off=(W-ow)/2,o=see('front'),f=new THREE.Group();world.add(f);
-    if(!S.open){box(f,off,H,.5,0,0,D,0x8d8278,true,o);box(f,off,H,.5,W-off,0,D,0x8d8278,true,o);box(f,ow,H-oh,.5,off,oh,D,0x8d8278,true,o);}
+    if(!S.open){const P=0xdccfc4;box(f,off,H,.5,0,0,D,P,true,o);box(f,off,H,.5,W-off,0,D,P,true,o);box(f,ow,H-oh,.5,off,oh,D,P,true,o);
+      // white casing around the opening
+      const tw=Math.min(2,off),TR=0xfffdf9;if(tw>0){box(f,tw,oh,.6,off-tw,0,D+.5,TR);box(f,tw,oh,.6,off+ow,0,D+.5,TR);box(f,ow+2*tw,Math.min(2,H-oh),.6,off-tw,oh,D+.5,TR)}}
     const dk=$('doorbox').hidden?'none':S.door,DC=0xf7f4ef,h=Math.min(oh,H-1)-.5;
     if(dk==='curtain'){box(f,ow+6,.7,.7,off-3,Math.min(oh+1,H-1),D+1.2,0x8c8379);
       for(const sx of [off-2,off+ow-4])for(let i=0;i<5;i++)box(f,1.3,Math.min(oh,H-1.5),.6,sx+i*1.2,.5,D+(i%2?1.9:1),0xe7b9c6,false)}
@@ -259,8 +332,8 @@ function draw(){
 function frame(){
   const w=view.clientWidth,h=view.clientHeight; R.setSize(w,h); cam.aspect=w/h; cam.updateProjectionMatrix();
   const tan=Math.tan(cam.fov*Math.PI/360);
-  const cp=Math.cos(pitch),sp2=Math.max(0,Math.sin(pitch)),tall=(S.H+14)*cp+(S.D+14)*sp2;
-  const dist=(Math.max(tall/2/tan,(S.W+22)/2/tan/cam.aspect)+S.D*cp+S.H/2*sp2)*zoom;
+  const cp=Math.cos(pitch),sp2=Math.max(0,Math.sin(pitch)),tall=(S.H+12)*cp+(S.D+14)*sp2;
+  const dist=(Math.max(tall/2/tan,(S.W+22)/2/tan/cam.aspect)+S.D/2*cp+S.H/2*sp2)*zoom;
   // get a wall out of the way when you're looking from behind it
   const away={back:Math.cos(yaw)<.1,left:Math.sin(yaw)<-.75,right:Math.sin(yaw)>.75};
   world.traverse(o=>{if(o.userData.wall)o.visible=!away[o.userData.wall];
@@ -446,7 +519,8 @@ function warnings(){
 }
 function supply(){
   const cut=new Map(),buy=new Map();let a34=0,a12=0,a14=0;
-  const C=(name,t,l,w,q=1)=>{const k=[name,t,fr(l),fr(w)].join('|');cut.set(k,(cut.get(k)||0)+q);if(t==='3/4"')a34+=l*w*q;if(t==='1/2"')a12+=l*w*q;if(t==='1/4"')a14+=l*w*q};
+  const dims=new Map();
+  const C=(name,t,l,w,q=1)=>{const k=[name,t,fr(l),fr(w)].join('|');cut.set(k,(cut.get(k)||0)+q);dims.set(k,[l,w]);if(t==='3/4"')a34+=l*w*q;if(t==='1/2"')a12+=l*w*q;if(t==='1/4"')a14+=l*w*q};
   const B=(k,q=1)=>buy.set(k,(buy.get(k)||0)+q);
   const notch=`, notch ${fr(S.sh)} high x ${fr(S.sd)} deep for step`;
   for(const it of S.items){const {w,h,d}=it,leg=legged(it),sideH=leg?h+it.y:h,n=leg?notch:'';
@@ -466,9 +540,21 @@ function supply(){
   }
   if(S.items.some(i=>i.type!=='bin')){B('1 1/4" wood screws (1 box)');B('2 1/2" screws for wall studs (1 box)')}
   if(S.items.some(i=>i.type==='drawers'||i.type==='tower'))B('Anti-tip wall anchor for each cabinet or tower',S.items.filter(i=>i.type==='drawers'||i.type==='tower').length);
-  const sheets=(a,t)=>a?B(`${t} plywood, 4 x 8 sheet (estimate)`,Math.ceil(a*1.2/4608)):0;
-  sheets(a34,'3/4"');sheets(a12,'1/2"');sheets(a14,'1/4"');
-  return {cut:[...cut].map(([k,q])=>[q,...k.split('|')]),buy:[...buy]};
+  const list=[...cut].map(([k,q])=>[q,...k.split('|'),...dims.get(k)]),plans=[];
+  for(const t of ['3/4"','1/2"','1/4"']){const p=pack(list,t);if(p.sheets.length||p.big.length){plans.push({t,...p});if(p.sheets.length)B(`${t} plywood, 4 x 8 sheet`,p.sheets.length)}}
+  return {cut:list,buy:[...buy],plans};
+}
+// lay pieces out in full-width strips on 48 x 96 sheets, 1/8" for the saw blade
+function pack(list,t){
+  const K=.125,parts=[],big=[],sheets=[];
+  list.forEach((c,i)=>{if(c[2]!==t)return;const a=Math.max(c[5],c[6]),b=Math.min(c[5],c[6]);for(let j=0;j<c[0];j++)(a>96||b>48?big:parts).push({n:i+1,a,b})});
+  parts.sort((p,q)=>q.b-p.b||q.a-p.a);
+  for(const p of parts){
+    let best=null;for(const sh of sheets)for(const st of sh.strips)if(st.h>=p.b-.01&&st.x+p.a<=96.01&&(!best||st.h<best.h))best=st;
+    if(!best){let sh=sheets.find(v=>v.y+p.b<=48.01);if(!sh){sh={y:0,strips:[],parts:[]};sheets.push(sh)}best={y:sh.y,h:p.b,x:0,sh};sh.strips.push(best);sh.y+=p.b+K}
+    best.sh.parts.push({...p,x:best.x,y:best.y});best.x+=p.a+K;
+  }
+  return {sheets,big};
 }
 let text='';
 function render(){
@@ -476,7 +562,6 @@ function render(){
   $('pick').innerHTML='<option value="">Pick a piece</option>'+[...S.items].sort((a,b)=>a.x-b.x||b.y-a.y).map(it=>`<option value="${it.id}"${it.id===sel?' selected':''}>${TYPES[it.type].name}, ${fr(it.y)} up</option>`).join('');
   $('warns').innerHTML=warnings().map(w=>`<p class="warn">${w}</p>`).join('');
   const s=supply();
-  $('supply').innerHTML=s.buy.length?`<table><tr><th>Qty</th><th>Buy</th></tr>${s.buy.map(([k,q])=>`<tr><td>${q}</td><td>${k}</td></tr>`).join('')}</table>`+(s.cut.length?`<table style="margin-top:10px"><tr><th>Qty</th><th>Cut</th><th>Stock</th><th>Size</th></tr>${s.cut.map(([q,n,t,l,w])=>`<tr><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`:''):'<div class="mute">Add a piece to start the list.</div>';
   text=`Ella's Closet (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
   document.querySelectorAll('[data-age]').forEach(b=>b.classList.toggle('on',+b.dataset.age===age[0]));
@@ -488,7 +573,73 @@ function render(){
   for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd']])$(i).value=S[k];
 }
 for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);save()}render()};
-/* ---------- saved layouts and compare ---------- */
+/* ---------- saved layouts, files, build details and compare ---------- */
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const tidy=t=>String(t||'').replace(/[<>&"'\\\/:*?|#]/g,'').trim().slice(0,30);
+const freeName=(n,skip)=>{let v=n,i=2;while(saved.some(o=>o!==skip&&o.name===v)||v==='On screen now')v=`${n} ${i++}`;return v};
+// prices are starting estimates he can overwrite
+const PRICES=[[/^3\/4" plywood/,'ply34',53],[/^1\/2" plywood/,'ply12',40],[/^1\/4" plywood/,'ply14',25],[/^Closet rod/,'rod',12],[/^Rod end flange/,'flange',2.25],[/^Center rod/,'rodmid',6],
+  [/drawer slides/,'slides',12],[/^Drawer pull/,'pull',3],[/^Shelf side/,'cleat',3],[/^Center shelf/,'bracket',5],[/^Shoe shelf/,'shoesup',3],[/wood screws/,'screws',8],[/wall studs/,'studs',8],[/^Anti-tip/,'anchor',4],[/^11" fabric/,'bin11',8],[/^13" fabric/,'bin13',10],[/^Coat hook/,'hook',3]];
+let prices={};try{prices=JSON.parse(localStorage.getItem('closet-prices'))||{}}catch{}
+const priceOf=k=>{const p=PRICES.find(([re])=>re.test(k));return p?{key:p[1],each:prices[p[1]]??p[2]}:{key:k,each:prices[k]??0}};
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const totalCost=buy=>buy.reduce((n,[k,q])=>n+q*priceOf(k).each,0);
+const layoutName=()=>(saved.find(v=>v.state===JSON.stringify(S))||{}).name||'Current layout';
+function diagram(p){
+  return p.sheets.map((sh,i)=>`<figure><figcaption>${p.t} sheet ${i+1} of ${p.sheets.length}</figcaption><svg viewBox="-1 -1 98 50"><rect width="96" height="48" fill="#f1e6d2" stroke="#8a7458" stroke-width=".4"/>${sh.parts.map(q=>`<rect x="${q.x}" y="${q.y}" width="${q.a}" height="${q.b}" fill="#fff" stroke="#333" stroke-width=".25"/><text x="${q.x+q.a/2}" y="${q.y+q.b/2}" font-size="${Math.max(.9,Math.min(2.6,q.b*.7,(q.a-.6)/((q.a>14?`#${q.n}: ${fr(q.a)} x ${fr(q.b)}`:'#'+q.n).length*.58)))}" text-anchor="middle" dominant-baseline="central" fill="#111">${q.a>14?`#${q.n}: ${fr(q.a)} x ${fr(q.b)}`:'#'+q.n}</text>`).join('')}</svg></figure>`).join('')
+    +(p.big.length?`<p>Too big for one sheet: ${[...new Set(p.big.map(q=>'#'+q.n))].join(', ')}</p>`:'');
+}
+function buildSheet(){
+  const v=supply(),img=snapshot(JSON.stringify(S),0,0).img;
+  const at=S.items.filter(i=>i.type!=='bin').sort((a,b)=>b.y-a.y||a.x-b.x);
+  $('sheet').innerHTML=`<h1>Ella's Closet: ${esc(layoutName())}</h1><p>${fr(S.W)} wide, ${fr(S.H)} tall, ${fr(S.D)} deep</p>
+  <div class="cols"><img src="${img}" alt="Front view"><div><h2>Where Each Piece Goes</h2><table><tr><th>Piece</th><th>From floor</th><th>From left</th><th>Width</th></tr>${at.map(i=>`<tr><td>${TYPES[i.type].name}</td><td>${fr(i.y)}</td><td>${fr(i.x)}</td><td>${fr(i.w)}</td></tr>`).join('')}</table></div></div>
+  <h2>Shopping List And Cost Estimate</h2><table><tr><th>Qty</th><th>Item</th><th>Price each</th><th>Cost</th></tr>${v.buy.map(([k,q])=>{const p=priceOf(k);return `<tr><td>${q}</td><td>${k}</td><td>$<input data-price="${esc(p.key)}" type="number" min="0" step="0.5" value="${p.each}"></td><td>${money(q*p.each)}</td></tr>`}).join('')}<tr><th></th><th>Total</th><th></th><th>${money(totalCost(v.buy))}</th></tr></table>
+  <p class="note">Prices are estimates. Change any price to match the store. Tax and paint are not included.</p>
+  <h2>Cut Diagram</h2>${v.plans.map(diagram).join('')||'<p>Nothing to cut.</p>'}
+  <h2>Cut List</h2><table><tr><th>#</th><th>Qty</th><th>Piece</th><th>Stock</th><th>Size</th></tr>${v.cut.map(([q,n,t,l,w],i)=>`<tr><td>${i+1}</td><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`;
+  $('sheet').querySelectorAll('[data-price]').forEach(i=>i.onchange=()=>{const n=parseFloat(i.value);if(n>=0){prices[i.dataset.price]=n;try{localStorage.setItem('closet-prices',JSON.stringify(prices))}catch{}}buildSheet()});
+}
+async function saveFile(filename,data,type){
+  try{const d=window.claude?.use?await window.claude.use('downloads'):null;
+    if(d){await d.save({filename,data});return true}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true;
+  }catch{return false}
+}
+$('bdetails').onclick=()=>{$('details').hidden=false;buildSheet();$('details').scrollTop=0};
+$('dclose').onclick=()=>{$('details').hidden=true};
+$('print').onclick=()=>window.print();
+$('copy').onclick=async e=>{try{await navigator.clipboard.writeText(text);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy list',1500)}catch{e.target.textContent='Copy blocked here'}};
+$('sheetfile').onclick=()=>{const c=$('sheet').cloneNode(true);c.querySelectorAll('input').forEach(i=>i.replaceWith(i.getAttribute('value')));
+  saveFile('Ella closet build sheet.html',`<!doctype html><meta charset="utf-8"><title>Ella's Closet build sheet</title><style>body{font:14px system-ui,sans-serif;margin:20px;color:#222}${$('sheetcss').textContent.replace(/#sheet /g,'')}</style>${c.innerHTML}`,'text/html')};
+$('send').onclick=async()=>{const name=layoutName(),ok=await saveFile(`Ella closet ${tidy(name)}.json`,JSON.stringify({app:'ella-closet',name,state:JSON.parse(JSON.stringify(S))}),'application/json');
+  $('filemsg').textContent=ok?'Saved. Attach that file to an email.':'The file was not saved.'};
+// only known pieces and plain numbers are read from a file
+function cleanState(o){
+  if(!o||!Array.isArray(o.items))throw 0;const num=(v,d)=>Number.isFinite(+v)?+v:d;
+  const out={v:2,door:Object.hasOwn(DOORS,o.door)?o.door:'curtain',open:!!o.open};
+  for(const k of ['next','W','H','D','ow','oh','sh','sd','len'])out[k]=Math.max(0,Math.min(k==='next'?1e6:240,num(o[k],S[k])));
+  if(o.clear){out.clear={};for(const k of Object.keys(WALLS))out.clear[k]=!!o.clear[k]}
+  out.items=o.items.slice(0,150).filter(i=>i&&Object.hasOwn(TYPES,i.type)).map(i=>{const q={type:i.type};
+    for(const k of ['id','x','y','z','w','h','d','n','cols','rows','count','slot','on'])if(k in i)q[k]=Math.max(0,Math.min(1e6,num(i[k],0)));
+    for(const k of ['n','cols','rows','count'])if(k in q)q[k]=Math.max(1,Math.min(12,Math.round(q[k])));
+    for(const k of ['front','flat'])if(k in i)q[k]=!!i[k];
+    if(Object.hasOwn(BINS,i.bin))q.bin=String(i.bin);
+    if(i.type==='bin')q.size=Object.hasOwn(BINS,i.size)?String(i.size):'11';
+    if(i.type==='shoe'||i.type==='organizer')q.size=Object.hasOwn(BOX,i.size)?i.size:'men';
+    return {...TYPES[q.type],...q}});
+  out.next=Math.max(out.next,...out.items.map(i=>(i.id||0)+1));
+  return out;
+}
+$('openf').onclick=()=>$('pickfile').click();
+$('pickfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{if(f.size>200000)throw 0;const o=JSON.parse(await f.text());if(o.app!=='ella-closet')throw 0;
+    const state=JSON.stringify(cleanState(o.state));loadLayout(state);
+    let msg='Opened it on screen.';
+    if(saved.length<4){const name=freeName(tidy(o.name)||'Shared layout');saved.push({name,state:JSON.stringify(S)});keepSaved();minis();msg=`Opened and saved as ${name}.`}
+    $('filemsg').textContent=msg;
+  }catch{$('filemsg').textContent='That is not a closet layout file.'}
+};
 const SKEY='closet-saved';
 let saved=[], picks=new Set(); try{saved=JSON.parse(localStorage.getItem(SKEY))||[]}catch{}
 const keepSaved=()=>{try{localStorage.setItem(SKEY,JSON.stringify(saved))}catch{}};
@@ -498,13 +649,13 @@ function snapshot(state,va=.45,vp=.18,canvas,batch){
   S=JSON.parse(state);sel=null;yaw=va;pitch=vp;zoom=1;showL=false;showC=true;
   S.items.forEach(clamp);draw();
   R.setSize(360,540,false);cam.aspect=2/3;cam.updateProjectionMatrix();
-  const cp=Math.cos(pitch),sn=Math.max(0,Math.sin(pitch)),tan=Math.tan(cam.fov*Math.PI/360),dist=Math.max(((S.H+6)*cp+(S.D+10)*sn)/2/tan,(S.W+10)/2/tan/cam.aspect)+S.D*cp+S.H/2*sn,t=new THREE.Vector3(S.W/2,S.H/2,S.D/2);
+  const cp=Math.cos(pitch),sn=Math.max(0,Math.sin(pitch)),tan=Math.tan(cam.fov*Math.PI/360),dist=Math.max(((S.H+6)*cp+(S.D+10)*sn)/2/tan,(S.W+10)/2/tan/cam.aspect)+S.D/2*cp+S.H/2*sn,t=new THREE.Vector3(S.W/2,S.H/2,S.D/2);
   cam.position.set(t.x+dist*Math.sin(yaw)*Math.cos(pitch),t.y+dist*Math.sin(pitch),t.z+dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(t);R.render(scene,cam);
   let img='';if(canvas){const x=canvas.getContext('2d');x.clearRect(0,0,360,540);x.drawImage(R.domElement,0,0,360,540)}else img=R.domElement.toDataURL('image/png');
   const a=S.items,sum=f=>a.reduce((n,i)=>n+f(i),0);
   const stats=[['Hanging rod',fr(sum(i=>i.type==='rod'?i.w:0))],['Shelves',sum(i=>i.type==='shelf'?1:0)],['Drawers',sum(i=>i.type==='drawers'?i.n:0)],
     ['Cubbies',sum(i=>i.type==='tower'?i.n*(i.bin?i.cols:1):i.type==='organizer'?i.cols*i.rows:0)],['Bins',sum(i=>i.type==='bin'?1:0)],
-    ['Shoe boxes',sum(i=>i.type==='shoe'?Math.floor(i.w/(BOX[i.size||'men'][1]+.25)):i.type==='organizer'?i.cols*i.rows:0)],['Warnings',warnings().length]];
+    ['Shoe boxes',sum(i=>i.type==='shoe'?Math.floor(i.w/(BOX[i.size||'men'][1]+.25)):i.type==='organizer'?i.cols*i.rows:0)],['Warnings',warnings().length],['Est. cost',money(totalCost(supply().buy))]];
   [S,sel,yaw,pitch,zoom,showL,showC]=keep;if(!batch)draw();
   return {img,stats};
 }
@@ -513,7 +664,8 @@ function minis(){
   const box=$('minis');box.innerHTML='';
   saved.forEach((v,i)=>{v.shot=v.shot||snapshot(v.state);
     const m=document.createElement('div');m.className='mini';
-    m.innerHTML=`<img src="${v.shot.img}" alt="${v.name}" title="Open ${v.name}">${v.name}<button aria-label="Delete ${v.name}">✕</button>`;
+    m.innerHTML=`<img src="${v.shot.img}" alt="${v.name}" title="Open ${esc(v.name)}"><input value="${esc(v.name)}" maxlength="30" aria-label="Layout name" title="Click to rename"><button aria-label="Delete ${esc(v.name)}">✕</button>`;
+    m.querySelector('input').onchange=e=>{v.name=freeName(tidy(e.target.value)||v.name,v);keepSaved();minis()};
     const del=m.querySelector('button');
     m.querySelector('img').onclick=()=>loadLayout(v.state);
     del.onclick=()=>{if(del.textContent==='✕'){del.textContent='Delete?';setTimeout(()=>del.textContent='✕',3000);return}saved.splice(i,1);keepSaved();minis()};
@@ -521,7 +673,7 @@ function minis(){
   $('keep').disabled=saved.length>=4;$('keep').textContent=saved.length>=4?'4 of 4 saved':'Save layout';
   $('compare').disabled=!saved.length;
 }
-$('keep').onclick=()=>{let n=1;while(saved.some(v=>v.name==='Layout '+n))n++;saved.push({name:'Layout '+n,state:JSON.stringify(S)});keepSaved();minis()};
+$('keep').onclick=()=>{let n=1;while(saved.some(v=>v.name==='Layout '+n))n++;saved.push({name:'Layout '+n,state:JSON.stringify(S)});keepSaved();minis();const i=$('minis').lastElementChild.querySelector('input');i.focus();i.select()};
 let cyaw=.45,cpitch=.18,cviews=[],cwait=0;
 function turnAll(){cwait=0;for(const v of cviews)snapshot(v.state,cyaw,cpitch,v.canvas,true);draw()}
 function turnable(c){
@@ -563,11 +715,8 @@ const AGES=[[20,'0 to 1 yr'],[22,'1 to 4 yrs'],[30,'5 to 10 yrs'],[38,'Adult']];
 for(const [L,name] of AGES){const b=document.createElement('button');b.textContent=name;b.dataset.age=L;b.onclick=()=>{mark();S.len=L;save();render()};$('ageb').appendChild(b)}
 $('nofront').onclick=()=>{mark();S.open=!S.open;save();render()};
 $('pick').onchange=e=>{sel=+e.target.value||null;render()};
-const tab=n=>{for(const i of [1,2]){$('p'+i).style.display=i===n?(i===1?'contents':''):'none';$('p'+i).hidden=i!==n;$('t'+i).classList.toggle('on',i===n)}};
-$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
 $('doormore').onclick=e=>{const h=!$('doorbox').hidden;$('doorbox').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);render();if(!h)$('doorbox').scrollIntoView({block:'nearest'})};
 $('more').onclick=e=>{const h=!$('sizes').hidden;$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
-$('copy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy list',1500)};
 render();
 minis();
 </script>
