@@ -36,14 +36,15 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 </div>
 <div id="side">
 <style>
-#side{display:flex;flex-direction:column;gap:8px;min-width:0;font-size:13px}
-#side button{padding:6px 4px;font-size:13px;border-radius:8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
-h2{font-size:13px;margin:0 0 6px}
+#side{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:13px}
+#side button{padding:4px 4px;font-size:13px;border-radius:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+h2{font-size:13px;margin:0 0 3px}
 .tabs,.g2,.g3,.g4{display:grid;gap:5px}
 .tabs,.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g3,.grid3{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fit{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
 #side input,#side select{padding:4px 5px;font-size:13px}
 label{display:block;font-size:11px;color:var(--mute)}
 .step{display:flex;gap:2px}#side .step button{padding:3px 0;width:26px;flex:none}.step input{text-align:center;-moz-appearance:textfield}.step input::-webkit-inner-spin-button{display:none}
@@ -61,12 +62,12 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 </style>
 <div class="tabs"><button id="t1" class="on">Design</button><button id="t2">Supply List</button></div>
 <div id="p1" style="display:contents">
-<div class="card"><h2>Add To Closet</h2><div class="g4" id="add"></div></div>
+<div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
+<div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card"><select id="pick" aria-label="Pick a piece"></select><div id="editor"></div><div id="warns"></div></div>
-<div class="card"><h2>Door Covering</h2><div class="g4" id="doorb"></div><div class="mute" id="doornote"></div><h2 style="margin-top:8px">See-Through Walls</h2><div class="g4" id="wallb"></div></div>
+<div class="card"><h2>Door Covering</h2><div class="fit" id="doorb"></div><div class="mute" id="doornote"></div><h2 style="margin-top:5px">See-Through Walls</h2><div class="g4" id="wallb"></div></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
-<div id="sizes" hidden><select id="len" aria-label="Clothes size" style="margin-top:6px"><option value="18">Baby clothes</option><option value="28">Kid clothes</option><option value="42">Adult shirts</option></select>
-<div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
+<div id="sizes" hidden><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
 </div>
 <div id="p2" class="card" hidden><button class="main" id="copy" style="width:100%;margin-bottom:6px">Copy list</button><div id="supply"></div></div>
 </div>
@@ -311,12 +312,15 @@ function render(){
   const s=supply();
   $('supply').innerHTML=s.buy.length?`<table><tr><th>Qty</th><th>Buy</th></tr>${s.buy.map(([k,q])=>`<tr><td>${q}</td><td>${k}</td></tr>`).join('')}</table>`+(s.cut.length?`<table style="margin-top:10px"><tr><th>Qty</th><th>Cut</th><th>Stock</th><th>Size</th></tr>${s.cut.map(([q,n,t,l,w])=>`<tr><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`:''):'<div class="mute">Add a piece to start the list.</div>';
   text=`Closet Planner (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
+  const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
+  document.querySelectorAll('[data-age]').forEach(b=>b.classList.toggle('on',+b.dataset.age===age[0]));
+  $('agenote').textContent=`Clothes hang ${age[0]}" below the bar. Keep bars ${age[2]}" apart, and the lowest bar ${age[0]+Math.ceil(S.sh)+(age[0]<40?2:0)}" or more off the floor.`;
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
   document.querySelectorAll('[data-wall]').forEach(b=>b.classList.toggle('on',!!clearW()[b.dataset.wall]));
   $('doornote').textContent=DOORS[S.door][1];
-  for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd'],['len','len']])$(i).value=S[k];
+  for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd']])$(i).value=S[k];
 }
-for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24],['len','len',18,42]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);save()}render()};
+for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);save()}render()};
 $('starter').onclick=()=>{mark();sel=null;starter();save();render()};
 $('clear').onclick=()=>{mark();sel=null;S.items=[];save();render()};
 $('undo').onclick=()=>{if(undo.length){S=JSON.parse(undo.pop());sel=null;save();render()}};
@@ -328,6 +332,8 @@ const DOORS={curtain:['Curtain','Full opening and no swing room. Screw the rod b
 const WALLS={left:'Left',right:'Right',back:'Back',front:'Front'};
 for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button');b.textContent=v[0];b.dataset.door=k;b.onclick=()=>{mark();S.door=k;save();render()};$('doorb').appendChild(b)}
 for(const [k,v] of Object.entries(WALLS)){const b=document.createElement('button');b.textContent=v;b.dataset.wall=k;b.onclick=()=>{mark();S.clear={...clearW(),[k]:!clearW()[k]};save();render()};$('wallb').appendChild(b)}
+const AGES=[[18,'0 to 1 yr',24],[24,'1 to 4 yrs',28],[30,'5 to 10 yrs',34],[42,'Adult',44]];
+for(const [L,name] of AGES){const b=document.createElement('button');b.textContent=name;b.dataset.age=L;b.onclick=()=>{mark();S.len=L;save();render()};$('ageb').appendChild(b)}
 $('pick').onchange=e=>{sel=+e.target.value||null;render()};
 const tab=n=>{for(const i of [1,2]){$('p'+i).style.display=i===n?(i===1?'contents':''):'none';$('p'+i).hidden=i!==n;$('t'+i).classList.toggle('on',i===n)}};
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
