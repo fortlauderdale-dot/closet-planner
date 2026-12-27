@@ -77,6 +77,8 @@ td,th{border-bottom:1px solid var(--line);padding:1px 3px;text-align:left;vertic
 .mute{color:var(--mute);font-size:11.5px;margin-top:4px}
 summary{cursor:pointer;font-size:12px;color:var(--mute)}
 [hidden]{display:none!important}
+#warns:empty{display:none!important}
+#warns .warn:first-child{margin-top:0}
 .mini input{width:100%;cursor:text;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;text-align:center;font-size:11px;padding:2px}
 #details{position:fixed;inset:0;z-index:20;overflow:auto;padding:12px 16px;background:#fff;color:#222}
 #details button{color:#222;background:#fff;border-color:#bbb;padding:8px 14px}#details button.main{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700}
@@ -155,7 +157,7 @@ body.phone #cpick button{min-width:0}
 <div id="p1" style="display:contents">
 <div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
-<div class="card"><select id="pick" aria-label="Pick a piece"></select><div class="mute">Click a piece to see its options next to the closet.</div><div id="warns"></div></div>
+<div class="card" id="warns"></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
 <div class="g2" style="margin-top:5px"><button id="doormore" aria-expanded="false">Door covering</button><button id="nofront">Remove front wall</button></div>
 <div id="doorbox" hidden><div class="fit" id="doorb" style="margin-top:5px"></div><div class="mute" id="doornote"></div></div>
@@ -602,7 +604,6 @@ function pack(list,t){
 let text='';
 function render(){
   S.items.forEach(clamp);sync();save();draw();editor();
-  $('pick').innerHTML='<option value="">Pick a piece</option>'+[...S.items].sort((a,b)=>a.x-b.x||b.y-a.y).map(it=>`<option value="${it.id}"${it.id===sel?' selected':''}>${TYPES[it.type].name}, ${fr(it.y)} up</option>`).join('');
   $('warns').innerHTML=warnings().map(w=>`<p class="warn">${w}</p>`).join('');
   const s=supply();
   text=`Ella's Closet (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
@@ -753,20 +754,19 @@ for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button
 const AGES=[[20,'0 to 1 yr'],[22,'1 to 4 yrs'],[30,'5 to 10 yrs'],[38,'Adult']];
 for(const [L,name] of AGES){const b=document.createElement('button');b.textContent=name;b.dataset.age=L;b.onclick=()=>{mark();S.len=L;save();render()};$('ageb').appendChild(b)}
 $('nofront').onclick=()=>{mark();S.open=!S.open;save();render()};
-$('pick').onchange=e=>{sel=+e.target.value||null;render()};
 $('doormore').onclick=e=>{const h=!$('doorbox').hidden;$('doorbox').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);render();if(!h)$('doorbox').scrollIntoView({block:'nearest'})};
 $('more').onclick=e=>{const h=!$('sizes').hidden;$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
 render();
 minis();
 /* ---------- phone layout ---------- */
-{const q=matchMedia('(pointer:coarse), (max-width:600px)'),side=$('side'),hint=$('pick').nextElementSibling;
+{const q=matchMedia('(pointer:coarse), (max-width:600px)'),side=$('side');
 const bar=document.createElement('div');bar.id='ptabs';side.prepend(bar);
-document.querySelectorAll('#side .card').forEach((c,i)=>c.classList.add(i<2?'t-add':'t-options'));
+document.querySelectorAll('#side .card').forEach((c,i)=>c.classList.add(i<3?'t-add':'t-options'));
 const show=t=>{document.body.dataset.tab=t;side.scrollTop=0;for(const b of bar.children)b.classList.toggle('on',b.dataset.t===t)};
 for(const [t,n] of [['add','Add'],['options','Options'],['saved','Saved']]){const b=document.createElement('button');b.textContent=n;b.dataset.t=t;b.onclick=()=>show(t);bar.appendChild(b)}
 const place=()=>{document.body.classList.toggle('phone',q.matches);
   if(q.matches){bar.after($('insp'));side.appendChild($('saves'))}else{$('stage').prepend($('insp'));$('view').appendChild($('saves'))}
-  hint.textContent=q.matches?'Tap a piece to change it.':'Click a piece to see its options next to the closet.';frame()};
+  frame()};
 show('add');q.addEventListener('change',place);place()}
 </script>
 </body>
