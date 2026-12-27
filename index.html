@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Closet Planner</title>
+<title>Ella's Closet Planner</title>
 <meta name="claude:search" content="A 3D closet planner. Add rods, shelves, drawers, cubby towers, dividers, shoe shelves, bins and hooks, drag them into place, and get a cut list and hardware list for building it.">
 <style>
 :root{--bg:#f6f3ef;--card:#fff;--ink:#24211e;--mute:#6d665f;--line:#ddd6cd;--acc:#8a4b63;--accink:#fff;--warn:#9a4a00}
@@ -30,7 +30,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 @media(max-width:820px){#view{height:44vh}}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
-<header><h1>Closet Planner</h1><button id="undo">Undo</button></header>
+<header><h1>Ella's Closet Planner <small style="font-size:12px;font-weight:400;color:var(--mute)">by Drew</small></h1><button id="undo">Undo</button></header>
 <div id="view"></div>
 <div class="row"><button id="front">Front view</button><button id="angle">Angle view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button></div>
 </div>
@@ -313,7 +313,7 @@ function render(){
   $('warns').innerHTML=warnings().map(w=>`<p class="warn">${w}</p>`).join('');
   const s=supply();
   $('supply').innerHTML=s.buy.length?`<table><tr><th>Qty</th><th>Buy</th></tr>${s.buy.map(([k,q])=>`<tr><td>${q}</td><td>${k}</td></tr>`).join('')}</table>`+(s.cut.length?`<table style="margin-top:10px"><tr><th>Qty</th><th>Cut</th><th>Stock</th><th>Size</th></tr>${s.cut.map(([q,n,t,l,w])=>`<tr><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`:''):'<div class="mute">Add a piece to start the list.</div>';
-  text=`Closet Planner (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
+  text=`Ella's Closet (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
   document.querySelectorAll('[data-age]').forEach(b=>b.classList.toggle('on',+b.dataset.age===age[0]));
   $('agenote').textContent=`Clothes reach ${age[0]}" below the top of the bar. Leave 2" between a board and the bar, ${age[0]+2}" from bar to bar, and the lowest bar ${age[0]+Math.ceil(S.sh)}" or more off the floor.`;
