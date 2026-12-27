@@ -110,10 +110,50 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 #cgrid h2{text-align:center;font-size:14px}
 @media(max-width:700px){#cgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#cgrid canvas{height:34vh}}
 @media(min-width:821px){
-.wrap{height:100vh;grid-template-rows:minmax(0,1fr)}
+body:not(.phone) .wrap{height:100vh;grid-template-rows:minmax(0,1fr)}
 #left{display:flex;flex-direction:column;position:static;min-height:0;align-self:stretch}
 #stage{flex:1;height:auto;min-height:0}
 #side{min-height:0;overflow-y:auto}}
+/* phone: closet on top, one short panel below, nothing to scroll past */
+#ptabs{display:none}
+body.phone .wrap{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:6px;gap:6px}
+body.phone #left{align-self:stretch;position:static;flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;padding:0}
+body.phone header{margin-bottom:6px}body.phone h1{font-size:17px}body.phone #undo{padding:6px 16px!important}
+body.phone #stage{flex:1;height:auto;min-height:0}
+body.phone #saves button{font-size:17px}
+body.phone .row{flex-wrap:nowrap;gap:5px}body.phone .row button{flex:1;min-height:48px;padding:6px 2px;font-size:15px;white-space:nowrap}
+body.phone #zin,body.phone #zout,body.phone #split{display:none}
+body.phone #side{flex:none;height:44vh;height:44dvh;overflow-y:auto;gap:6px}
+body.phone #side button{min-height:50px;font-size:17px;border-radius:11px}
+body.phone #side #add button{font-size:16px;padding:4px 2px}
+body.phone .card{padding:8px}body.phone #side h2{font-size:15px;margin-bottom:6px}
+body.phone #side .mute,body.phone #side .warn{font-size:14px}
+body.phone #side .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.phone #p1{display:contents!important}
+body.phone #side select{min-height:50px}
+body.phone #add{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.phone input,body.phone select,body.phone #side input,body.phone #side select{font-size:16px}
+body.phone #ptabs{display:grid;flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:sticky;top:0;z-index:3;background:var(--bg);padding-bottom:2px}
+body.phone[data-tab=add] .t-options,body.phone[data-tab=add] .t-age-note,body.phone[data-tab=options] .t-add,body.phone[data-tab=saved] #side .card,body.phone:not([data-tab=saved]) #saves{display:none}
+body.phone #saves{position:static;width:auto;flex:none;flex-direction:row;flex-wrap:wrap;pointer-events:auto}
+body.phone #saves>button{flex:1 1 40%}
+body.phone #saves>#minis{flex:1 0 100%;flex-direction:row}
+body.phone .mini{flex:0 0 calc(25% - 4px);height:128px}
+body.phone #side .mini button{min-height:0;font-size:16px;line-height:32px;padding:0 10px}
+body.phone .mini input{font-size:16px;padding:2px 0}body.phone .mini::after{display:none}
+body.phone #insp{width:auto;max-height:none;flex:none;overflow:visible;border:2px solid var(--acc);border-radius:12px;background:var(--card);font-size:16px}
+body.phone #insp .ih{font-size:17px}body.phone #insp label{font-size:14px}
+body.phone #insp .g3,body.phone #insp .g4,body.phone #insp .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.phone #insp .step input{min-width:0;padding:5px 0}
+body.phone #side .t-add:has(#add){order:-1}body.phone #ptabs{order:-2}
+body.phone #insp .step button{width:48px}
+body.phone #side:has(#insp:not([hidden]))>:not(#insp){display:none!important}
+body.phone #cgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc(50% - 4px);justify-content:start;overflow-x:auto}
+body.phone #cgrid canvas{height:40vh}
+body.phone #cpick button{min-width:0}
+@media(min-width:700px){body.phone #cgrid{grid-auto-columns:calc(25% - 6px)}body.phone .mini{height:170px}body.phone #add{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(orientation:landscape) and (max-height:500px){body.phone #side button{min-height:44px;font-size:15px}body.phone .row button{min-height:40px}body.phone header h1{font-size:14px}}
+@media(orientation:landscape){body.phone .wrap{flex-direction:row}body.phone #side{width:44%;height:auto}body.phone #cgrid canvas{height:52vh}}
 </style>
 <div id="p1" style="display:contents">
 <div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
@@ -295,6 +335,7 @@ function drawItem(it){
     solid(g,rounded(w*.4,Math.min(2,h*.22),.7),.2,0xa97f55,{},.08).position.set(x+w*.3,y+h*.66,d);
   }
   if(it.type==='hooks'){box(g,w,h,T,x,y,0,c);for(let i=0;i<it.n;i++){const px=x+w*(i+.5)/it.n;box(g,.6,.6,2.5,px-.3,y+1,T,0xb08d57,false);box(g,.6,1.6,.6,px-.3,y+1,T+2.2,0xb08d57,false)}}
+  if(on)g.traverse(m=>{if(m.isMesh)Object.assign(m.material,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8})});
   if(showL&&on)label(`${TYPES[it.type].name}  ${fr(it.type==='panel'?h:w)}${it.type==='panel'?' tall':' wide'}, ${fr(y)} up`,x+w/2,y+(it.type==='rod'?4:h+4),d+2);
 }
 function dispose(o){o.traverse(n=>{n.geometry?.dispose();if(n.material){if(!n.material.map?.userData.keep)n.material.map?.dispose();n.material.dispose()}})}
@@ -720,6 +761,16 @@ $('doormore').onclick=e=>{const h=!$('doorbox').hidden;$('doorbox').hidden=h;e.t
 $('more').onclick=e=>{const h=!$('sizes').hidden;$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
 render();
 minis();
+/* ---------- phone layout ---------- */
+{const q=matchMedia('(pointer:coarse), (max-width:600px)'),side=$('side'),hint=$('pick').nextElementSibling;
+const bar=document.createElement('div');bar.id='ptabs';side.prepend(bar);
+document.querySelectorAll('#side .card').forEach((c,i)=>c.classList.add(i<2?'t-add':'t-options'));
+const show=t=>{document.body.dataset.tab=t;side.scrollTop=0;for(const b of bar.children)b.classList.toggle('on',b.dataset.t===t)};
+for(const [t,n] of [['add','Add'],['options','Options'],['saved','Saved']]){const b=document.createElement('button');b.textContent=n;b.dataset.t=t;b.onclick=()=>show(t);bar.appendChild(b)}
+const place=()=>{document.body.classList.toggle('phone',q.matches);
+  if(q.matches){bar.after($('insp'));side.appendChild($('saves'))}else{$('stage').prepend($('insp'));$('view').appendChild($('saves'))}
+  hint.textContent=q.matches?'Tap a piece to change it.':'Click a piece to see its options next to the closet.';frame()};
+show('add');q.addEventListener('change',place);place()}
 </script>
 </body>
 </html>
