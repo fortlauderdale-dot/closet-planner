@@ -519,16 +519,64 @@ view.addEventListener('pointermove',e=>{
   if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<(e.pointerType==='touch'?10:6))return;
   const it=cur(),p=new THREE.Vector3();cast(e);if(!it||!ray.ray.intersectPlane(drag.plane,p))return;
   if(!drag.moved){mark();drag.moved=true;delete it.on}
-  it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else clamp(it);if(drag.anchors)reflow(it,drag.anchors);draw();
+  it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else{clamp(it);fitIn(it,p.x)}if(drag.anchors)reflow(it,drag.anchors);draw();
 });
 const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&(drag.pick||sel)){sel=drag.pick||null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}else if(drag&&!drag.orbit&&drag.tap&&drag.tap!==sel){sel=drag.tap;render()}drag=null;pinch=0;$('insp').hidden=!cur();frame()};
 view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
 view.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.35,Math.min(2,zoom*(1+e.deltaY*.001)));frame()},{passive:false});
 
 /* ---------- panels ---------- */
+// shelves, rods, shoe shelves and hooks take the width of whatever space they're in
+const FITS=['shelf','rod','shoe','hooks'];
+function span(it,cx){
+  let l=0,r=S.W;const y1=it.y+Math.max(it.h,1);
+  for(const o of S.items){if(o===it||o.on||o.y>=y1||o.y+o.h<=it.y)continue;const e=o.x+o.w;
+    if(e<=cx)l=Math.max(l,e);else if(o.x>=cx)r=Math.min(r,o.x);else if(o.type==='panel'){if(cx<o.x+o.w/2)r=Math.min(r,o.x);else l=Math.max(l,e)}}
+  return [l,r];
+}
+function fitIn(it,cx){
+  const box=it.type==='drawers'||it.type==='tower';
+  if(it.bin||!(box||FITS.includes(it.type)))return;
+  let [l,r]=span(it,cx);
+  if(it.type==='drawers'){const [ow]=opening(),off=(S.W-ow)/2;l=Math.max(l,off);r=Math.min(r,off+ow)}
+  if(box?r-l>=8&&r-l<=30:r-l>=4){it.x=l;it.w=r-l}
+  clamp(it);
+}
+// keeps new shelves and rods from landing right on top of each other
+function crowded(it){
+  if(!FITS.includes(it.type)||it.type==='hooks')return false;
+  return S.items.some(o=>{if(o.on||!['shelf','rod','shoe'].includes(o.type)||o.x>=it.x+it.w-.05||it.x>=o.x+o.w-.05)return false;
+    return Math.abs(o.y-it.y)<(o.type==='rod'||it.type==='rod'?2.5:it.type==='shoe'?7:10)});
+}
+// a new piece goes in the roomiest open space, already sized to it
+function settle(it){
+  const cuts=S.items.filter(o=>o.type==='panel').sort((a,b)=>a.x-b.x),gaps=[];let at=0;
+  for(const p of cuts){gaps.push([at,p.x]);at=Math.max(at,p.x+p.w)}gaps.push([at,S.W]);
+  const [ow]=opening(),off=(S.W-ow)/2,high=Math.max(0,...S.items.filter(o=>o.type==='rod').map(o=>o.y));
+  const want=it.type==='shelf'?(high&&high+3<=S.H-T?high+3:60):it.type==='drawers'||it.type==='tower'?S.sh:it.y;
+  const floor=flatOK(it)?0:S.sh,ys=[];for(let y=floor;y<=S.H-(it.type==='rod'?1:it.h);y++)ys.push(y);
+  ys.sort((a,b)=>Math.abs(a-want)-Math.abs(b-want));
+  const base=warnings(true).length,w0=it.w,h0=it.h;
+  gaps.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]));
+  // drawers and cubbies can go shorter if that's what it takes to fit
+  const heights=it.type==='tower'?[h0,48,30]:it.type==='drawers'?[h0,24]:[h0];
+  let best=null;
+  for(const h of heights)for(const y of ys)for(let [l,r] of gaps){
+    if(it.type==='drawers'){l=Math.max(l,off);r=Math.min(r,off+ow)}
+    if(r-l<6)continue;
+    it.h=h;it.y=y;it.w=FITS.includes(it.type)?r-l:Math.min(w0,r-l);it.x=FITS.includes(it.type)?l:l+(r-l-it.w)/2;clamp(it);
+    // pieces already at this height narrow the space further
+    fitIn(it,(l+r)/2);
+    if(crowded(it))continue;
+    S.items.push(it);const bad=warnings(true).length-base;S.items.pop();
+    if(bad<=0)return;
+    if(!best||bad<best.bad)best={bad,x:it.x,y:it.y,w:it.w,h:it.h};
+  }
+  if(best){const {bad,...at}=best;Object.assign(it,at)}else{it.h=h0;it.y=want;it.w=w0;it.x=snap((S.W-w0)/2);clamp(it)}
+}
 for(const [k,t] of Object.entries(TYPES)){
   const b=document.createElement('button');b.textContent=k==='hooks'||k==='bin'||k==='rod'?'+ '+(k==='rod'?'Rod':t.name):'+ '+t.name.replace('Cubby Tower','Cubbies').replace('Shoe Shelf','Shoes').replace('Shoe Organizer','Organizer');
-  b.onclick=()=>{mark();const it=make(k);it.x=['organizer','shoe','bin'].includes(k)?0:snap((S.W-it.w)/2);if(k==='panel'){it.h=Math.min(72,S.H)}clamp(it);if(k==='bin')snapBin(it,0,0);S.items.push(it);sel=it.id;save();render()};
+  b.onclick=()=>{mark();const it=make(k);it.x=['organizer','shoe','bin'].includes(k)?0:snap((S.W-it.w)/2);if(k==='panel'){it.h=Math.min(72,S.H)}clamp(it);if(k==='bin')snapBin(it,0,0);else if(k!=='panel'&&k!=='organizer')settle(it);S.items.push(it);sel=it.id;save();render()};
   $('add').appendChild(b);
 }
 function editor(){
@@ -543,7 +591,7 @@ function editor(){
   if(it.type==='bin'){}else if(!org)f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
   if(it.bin&&it.type!=='bin'){for(const k of ['w','h']){const i=f.findIndex(a=>a[0]===k);if(i>=0)f.splice(i,1)}if(it.type==='tower')f.push(['cols','Across',1])}
-  el.innerHTML=(it.type==='rod'?`<label>Clothes</label><div class="g4 ages" style="margin:2px 0 4px">${AGES.map(([v,name])=>`<button data-age="${v}"${v===lenOf(it)?' class="on"':''}>${name}</button>`).join('')}</div>`:'')+`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  el.innerHTML=(it.type==='rod'?`<label>Clothes</label><div class="g4 ages" style="margin:2px 0 4px">${AGES.map(([v,name])=>`<button data-age="${v}"${v===lenOf(it)?' class="on"':''}>${name}</button>`).join('')}</div>`:'')+`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"${document.body.classList.contains('phone')?' readonly tabindex="-1"':''}><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'&&it.bin?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
   const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
   el.querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{mark();it.len=S.len=+b.dataset.age;it.d=ageOf(it.len)[3];save();render()});
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
