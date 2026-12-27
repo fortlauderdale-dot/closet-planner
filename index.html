@@ -55,7 +55,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
 <header><h1>Ella's Closet Planner <small style="font-size:12px;font-weight:400;color:var(--mute)">by Drew</small></h1><button id="undo" class="main" style="font-size:16px;font-weight:700;padding:8px 22px">↶ Undo</button></header>
-<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"><div id="saves"><button id="keep">Save layout</button><button id="compare">Compare</button><div id="minis"></div></div></div></div>
+<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"><div id="saves"><button id="compare">Compare</button><div id="minis"></div></div></div></div>
 <div class="row"><button id="front">Front view</button><button id="top">Top view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
 </div>
 <div id="cmp" hidden><div id="chead"><div id="cpick"></div><button id="cclose" class="main">✕ Close</button></div><div id="cgrid"></div></div>
@@ -139,14 +139,18 @@ body.phone #p1{display:contents!important}
 body.phone #side select{min-height:38px}
 body.phone #add{grid-template-columns:repeat(3,minmax(0,1fr))}
 body.phone input,body.phone select,body.phone #side input,body.phone #side select{font-size:16px}
-body:not(.extras) .t-options,body:not(.extras) .t-view,body:not(.extras) #clothes,body:not(.extras) #dims,body:not(.extras) #saves{display:none!important}
-body.phone #extras{flex:none;order:1}body.phone #saves{order:2}body.phone #side .t-options,body.phone #side .t-view{order:3}
+body:not(.extras) .t-options,body:not(.extras) .t-view,body:not(.extras) #clothes,body:not(.extras) #dims{display:none!important}
+#saves>#minis>.slot{justify-content:center;align-items:center;border:2px dashed var(--mute);color:var(--mute);min-height:44px;padding:4px;font-size:12px}
+.mini.slot::after{display:none}
+body.phone #extras{flex:none;order:1}body.phone #saves{order:0}body.phone #side .t-options,body.phone #side .t-view{order:3}
 body.phone #side .t-age{display:none}
 body.phone #agesel{flex:1.2;min-width:0;width:auto;min-height:38px;padding:4px}
-body.phone #saves{position:static;width:auto;flex:none;flex-direction:row;flex-wrap:wrap;pointer-events:auto}
-body.phone #saves>button{flex:1 1 40%}
-body.phone #saves>#minis{flex:1 0 100%;flex-direction:row}
-body.phone .mini{flex:0 0 calc(25% - 4px);height:128px}
+body.phone #saves{position:static;width:auto;flex:none;flex-direction:row;flex-wrap:nowrap;gap:5px;pointer-events:auto}
+body.phone #saves>#minis{order:1;flex:4 1 0;min-width:0;flex-direction:row}
+body.phone #saves>#compare{order:2;flex:1 1 0;min-width:0;padding:2px}
+body.phone .mini{flex:0 0 calc(25% - 4px);height:92px}
+body.phone #saves>#minis>.slot{font-size:13px}
+body.phone .mini{overflow:hidden}body.phone .mini input{width:133.4%!important;transform:scale(.75);transform-origin:left center}
 body.phone #side .mini button{min-height:0;font-size:13px;line-height:24px;padding:0 7px}
 body.phone .mini input{font-size:16px;padding:2px 0}body.phone .mini::after{display:none}
 body.phone #insp{width:auto;max-height:none;flex:none;overflow:visible;border:2px solid var(--acc);border-radius:12px;background:var(--card);font-size:14px}
@@ -761,10 +765,10 @@ function minis(){
     m.querySelector('img').onclick=()=>loadLayout(v.state);
     del.onclick=()=>{if(del.textContent==='✕'){del.textContent='Delete?';setTimeout(()=>del.textContent='✕',3000);return}saved.splice(i,1);keepSaved();minis()};
     box.appendChild(m)});
-  $('keep').disabled=saved.length>=4;$('keep').textContent=saved.length>=4?'4 of 4 saved':'Save layout';
-  $('compare').disabled=!saved.length;
+  if(saved.length<4){const b=document.createElement('button');b.id='keep';b.className='mini slot';b.textContent='Save layout';b.onclick=saveLayout;box.appendChild(b)}
+  $('compare').hidden=!saved.length;
 }
-$('keep').onclick=()=>{let n=1;while(saved.some(v=>v.name==='Layout '+n))n++;saved.push({name:'Layout '+n,state:JSON.stringify(S)});keepSaved();minis();const i=$('minis').lastElementChild.querySelector('input');i.focus();i.select()};
+function saveLayout(){let n=1;while(saved.some(v=>v.name==='Layout '+n))n++;saved.push({name:'Layout '+n,state:JSON.stringify(S)});keepSaved();minis();const i=[...$('minis').querySelectorAll('input')].pop();i.focus();i.select()}
 let cyaw=.45,cpitch=.18,cviews=[],cwait=0;
 function turnAll(){cwait=0;for(const v of cviews)snapshot(v.state,cyaw,cpitch,v.canvas,true);draw()}
 function turnable(c){
