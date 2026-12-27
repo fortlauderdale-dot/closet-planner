@@ -102,20 +102,12 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 #cmp #cclose{font-size:16px;font-weight:700;padding:8px 22px;margin-left:6px}
 #cpick{display:flex;flex-wrap:wrap;gap:6px}
 #cpick button{min-width:110px}
-#cgrid{display:grid;gap:8px;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));max-width:1600px}
+#cgrid{display:grid;gap:8px;grid-template-columns:repeat(var(--n,4),minmax(0,360px));justify-content:center}
 #cgrid canvas{display:block;width:100%;height:max(200px,calc(100vh - 320px));object-fit:contain;touch-action:none;cursor:grab}
 #cgrid table{width:auto;margin:4px auto 6px;font-size:13px}
 #cgrid td{padding:1px 6px}
 #cgrid td+td{text-align:right;font-weight:700}
 #cgrid h2{text-align:center;font-size:14px}
-@media(min-width:701px){
-#cgrid.quad{grid-template-columns:repeat(2,minmax(0,1fr))}
-#cgrid.quad .card{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:10px}
-#cgrid.quad h2{grid-column:1/-1}
-#cgrid.quad canvas{grid-column:2;grid-row:2/4;height:max(215px,calc(50vh - 95px))}
-#cgrid.quad table{grid-column:1;grid-row:2;margin:0}
-#cgrid.quad .card button{grid-column:1;grid-row:3;align-self:end}
-}
 @media(max-width:700px){#cgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#cgrid canvas{height:34vh}}
 @media(min-width:821px){
 .wrap{height:100vh;grid-template-rows:minmax(0,1fr)}
@@ -698,7 +690,7 @@ function compare(){
   const chips=$('cpick');chips.innerHTML='';
   for(const v of all){const b=document.createElement('button');b.textContent=v.name;b.className=picks.has(v.name)?'on':'';
     b.onclick=()=>{if(picks.has(v.name))picks.delete(v.name);else if(picks.size<4)picks.add(v.name);compare()};chips.appendChild(b)}
-  const show=all.filter(v=>picks.has(v.name)),grid=$('cgrid');grid.innerHTML='';cviews=[];grid.style.setProperty('--n',Math.max(2,show.length));grid.classList.toggle('quad',show.length>2);
+  const show=all.filter(v=>picks.has(v.name)),grid=$('cgrid');grid.innerHTML='';cviews=[];grid.style.setProperty('--n',Math.max(2,show.length));
   for(const v of show){const canvas=document.createElement('canvas');canvas.width=360;canvas.height=540;canvas.setAttribute('aria-label',v.name);
     const shot=snapshot(v.state,cyaw,cpitch,canvas);cviews.push({state:v.state,canvas});
     const c=document.createElement('div');c.className='card';
