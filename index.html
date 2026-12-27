@@ -177,10 +177,10 @@ body.phone #cpick button{min-width:0}
 <div id="p1" style="display:contents">
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card" id="warns"></div>
-<div class="card"><div class="g2"><button id="starter">Starter layout</button><button id="more" aria-expanded="false">Name &amp; sizes</button></div>
-<div class="g2" style="margin-top:5px"><button id="doormore" aria-expanded="false">Door covering</button><button id="nofront">Remove front wall</button></div>
+<div class="card"><button id="starter" style="width:100%">Starter layout</button>
+<div class="g2" style="margin-top:5px"><button id="doormore" aria-expanded="false">Door covering</button><button id="more" aria-expanded="false">Build your own</button></div>
 <div id="doorbox" hidden><div class="fit" id="doorb" style="margin-top:5px"></div></div>
-<div id="sizes" hidden><label style="margin-top:6px">Whose closet<input id="who" maxlength="20" autocomplete="off"></label><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
+<div id="sizes" hidden><label style="margin-top:6px">Whose closet<input id="who" maxlength="20" autocomplete="off" placeholder="My"></label><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div><button id="build" class="main" style="width:100%;margin-top:6px">Build my closet</button></div></div>
 </div>
 <div class="card"><button id="bdetails" class="main" style="width:100%">Build details</button><div class="g2" style="margin-top:5px"><button id="send">Save layout file</button><button id="openf">Open layout file</button></div><input type="file" id="pickfile" accept=".json,application/json" hidden><div class="mute" id="filemsg"></div></div>
 </div>
@@ -210,7 +210,7 @@ const ageOf=len=>AGES.reduce((a,b)=>Math.abs(b[0]-len)<Math.abs(a[0]-len)?b:a);
 const snap=v=>Math.round(v*2)/2;
 let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:20,items:[]}, sel=null, undo=[], showC=true, showL=true;
 
-const opening=()=>S.open?[S.W,S.H]:[S.ow,S.oh];
+const opening=()=>[S.ow,S.oh];
 function starter(){
   // one rod across, sized for 0 to 1 yr, ready to build from
   const oh=opening()[1], top=Math.min(S.H-12,oh-12);
@@ -373,7 +373,7 @@ function draw(){
   if(S.sh>0&&S.sd>0)box(room,W,S.sh,S.sd,0,0,0,0xe6ddd2);
   S.items.forEach(drawItem);
   {const [ow,oh]=opening(),off=(W-ow)/2,o=see('front'),f=new THREE.Group();world.add(f);
-    if(!S.open){const P=0xdccfc4;box(f,off,H,.5,0,0,D,P,true,o);box(f,off,H,.5,W-off,0,D,P,true,o);box(f,ow,H-oh,.5,off,oh,D,P,true,o);
+    {const P=0xdccfc4;box(f,off,H,.5,0,0,D,P,true,o);box(f,off,H,.5,W-off,0,D,P,true,o);box(f,ow,H-oh,.5,off,oh,D,P,true,o);
       // white casing around the opening
       const tw=Math.min(2,off),TR=0xfffdf9;if(tw>0){box(f,tw,oh,.6,off-tw,0,D+.5,TR);box(f,tw,oh,.6,off+ow,0,D+.5,TR);box(f,ow+2*tw,Math.min(2,H-oh),.6,off-tw,oh,D+.5,TR)}}
     const dk=$('doorbox').hidden?'none':S.door,DC=0xf7f4ef,h=Math.min(oh,H-1)-.5;
@@ -385,7 +385,7 @@ function draw(){
     if(dk==='sliding')for(let i=0;i<2;i++){const pw=ow/2+1;box(f,pw,h,.8,off+i*2,.5,D+.7+i,DC);box(f,.7,6,.3,off+i*2+pw-2.5,36,D+1.5+i,0x8c8379,false)}
     if(dk==='barn'){const pw=ow+4,bx=off-pw+4;box(f,pw+ow+2,1.5,.6,bx,oh+3,D+1,0x3d3a37);box(f,pw,oh+1,1.2,bx,.5,D+1.8,0xb08d63);for(const y of [8,oh/2,oh-10])box(f,pw,4,.3,bx,y,D+3,0x9a7850,false);box(f,1,8,1,bx+pw-4,36,D+3.3,0x3d3a37,false)}
     f.traverse(n=>n.raycast=()=>{})}
-  if(showL){if(!S.open)label(fr(S.ow)+' opening',W/2,S.oh,D+1);label(fr(W)+' wide',W/2,H+4,0);label(fr(H)+' tall',-7,H/2,D);label(fr(D)+' deep',W+2,-4,D/2)}
+  if(showL){label(fr(S.ow)+' opening',W/2,S.oh,D+1);label(fr(W)+' wide',W/2,H+4,0);label(fr(H)+' tall',-7,H/2,D);label(fr(D)+' deep',W+2,-4,D/2)}
   frame();
 }
 function seeBack(){
@@ -732,13 +732,12 @@ function render(){
   text=`${closetOf()} (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
   S.items.forEach(i=>{if(i.type==='rod'&&!i.len)i.len=S.len});
-  $('ttl').textContent=closetOf()+' Planner';document.title=$('ttl').textContent;if(document.activeElement!==$('who'))$('who').value=S.who??'Ella';
-  $('nofront').classList.toggle('on',!!S.open);$('nofront').textContent=S.open?'Restore front wall':'Remove front wall';
+  $('ttl').textContent=closetOf()+' Planner';document.title=$('ttl').textContent;
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
-  for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd']])$(i).value=S[k];
 }
-for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();const wide=S.items.filter(o=>o.w>=S.W-.05),nv=Math.max(lo,Math.min(hi,v));if(nv!==S[k]&&(S.who??'Ella')==='Ella')S.who='My';S[k]=nv;S.ow=Math.min(S.ow,S.W);if(k==='W')for(const o of wide)o.w=S.W;save()}render()};
-$('who').onchange=e=>{mark();S.who=tidy(e.target.value);save();render()};
+const SIZES=[['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]];
+function fillBuild(){$('who').value=S.who&&S.who!=='Ella'&&S.who!=='My'?S.who:'';for(const [i,k] of SIZES)$(i).value=S[k]}
+$('build').onclick=()=>{mark();for(const [i,k,lo,hi] of SIZES){const v=parseFloat($(i).value);if(isFinite(v))S[k]=Math.max(lo,Math.min(hi,v))}S.ow=Math.min(S.ow,S.W);S.who=tidy($('who').value)||'My';S.open=false;sel=null;starter();save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
 /* ---------- saved layouts, files, build details and compare ---------- */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tidy=t=>String(t||'').replace(/[<>&"'\\\/:*?|#]/g,'').trim().slice(0,30);
@@ -782,7 +781,7 @@ $('send').onclick=async()=>{const name=layoutName(),ok=await saveFile(`${tidy(S.
 // only known pieces and plain numbers are read from a file
 function cleanState(o){
   if(!o||!Array.isArray(o.items))throw 0;const num=(v,d)=>Number.isFinite(+v)?+v:d;
-  const out={v:2,door:Object.hasOwn(DOORS,o.door)?o.door:'curtain',open:!!o.open,who:tidy(o.who??'Ella')};
+  const out={v:2,door:Object.hasOwn(DOORS,o.door)?o.door:'curtain',open:false,who:tidy(o.who??'Ella')};
   for(const k of ['next','W','H','D','ow','oh','sh','sd','len'])out[k]=Math.max(0,Math.min(k==='next'?1e6:240,num(o[k],S[k])));
   out.items=o.items.slice(0,150).filter(i=>i&&Object.hasOwn(TYPES,i.type)).map(i=>{const q={type:i.type};
     for(const k of ['id','x','y','z','w','h','d','n','cols','rows','count','slot','on'])if(k in i)q[k]=Math.max(0,Math.min(1e6,num(i[k],0)));
@@ -875,9 +874,8 @@ $('clothes').onclick=e=>{showC=!showC;e.target.classList.toggle('on',showC);draw
 $('dims').onclick=e=>{showL=!showL;e.target.classList.toggle('on',showL);draw()};
 const DOORS={curtain:['Curtain','Full opening and no swing room. Screw the rod brackets into the wall.'],doors:['Swing doors','Full opening. Each door needs about 18\" of room to swing.'],bifold:['Bifold','Folds to the left. Takes a few inches of the opening.'],accordion:['Accordion','What you have now. It stacks on the left side of the opening.'],sliding:['Sliding','Two panels on a track. Only half the closet is open at a time.'],barn:['Barn door','Slides along the outside wall. Needs about 40\" of clear wall beside the opening.'],none:['None','Open closet.']};
 for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button');b.textContent=v[0];b.dataset.door=k;b.onclick=()=>{mark();S.door=k;save();render()};$('doorb').appendChild(b)}
-$('nofront').onclick=()=>{mark();S.open=!S.open;save();render()};
 $('doormore').onclick=e=>{const h=!$('doorbox').hidden;$('doorbox').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);render();if(!h)$('doorbox').scrollIntoView({block:'nearest'})};
-$('more').onclick=e=>{const h=!$('sizes').hidden;$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
+$('more').onclick=e=>{const h=!$('sizes').hidden;if(!h)fillBuild();$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
 render();
 minis();
 /* ---------- phone layout ---------- */
