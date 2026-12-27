@@ -79,13 +79,13 @@ const snap=v=>Math.round(v*2)/2;
 let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:18,items:[]}, sel=null, undo=[], showC=true, showL=true, showF=true;
 
 function starter(){
-  const W=S.W, off=(W-S.ow)/2, y0=S.sh, mid=snap(W/2)-.25, rx=mid+T, top=Math.min(S.H-12,80);
+  const W=S.W, off=(W-S.ow)/2, y0=S.sh, mid=snap(W/2)-.25, rx=mid+T, top=Math.min(S.H-12,S.oh-12);
   S.items=[];
   const add=(t,o)=>S.items.push(make(t,o));
   add('panel',{x:mid,y:y0,h:top-y0,d:16});
   add('rod',{x:0,w:mid,y:38}); add('rod',{x:0,w:mid,y:62});
   add('drawers',{x:rx,w:Math.max(10,off+S.ow-rx),y:y0,h:28,d:18});
-  add('shelf',{x:rx,w:W-rx,y:50,d:16}); add('shelf',{x:rx,w:W-rx,y:65,d:16});
+  add('shelf',{x:rx,w:W-rx,y:46,d:16}); add('shelf',{x:rx,w:W-rx,y:57,d:16});
   add('shelf',{x:0,w:W,y:top,d:14});
 }
 function valid(s){return s&&s.v===2&&Array.isArray(s.items)&&s.W>0}
