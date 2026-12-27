@@ -202,7 +202,7 @@ const TYPES={
  hooks:{name:'Hooks',w:18,h:3.5,d:3,y:48,n:3}
 };
 const BOX={baby:['Baby',5.5,4.5,8],kid:['Kid',7.5,4.5,11],women:['Women',8.5,5.5,13.5],men:['Men',9.5,6,14.5]};
-const closetOf=()=>S.who===''?'Closet':`${S.who??'Ella'}'s Closet`;
+const closetOf=()=>S.who===''||S.who==='My'?'My Closet':`${S.who??'Ella'}'s Closet`;
 const make=(type,o={})=>({id:S.next++,type,x:0,...TYPES[type],...(type==='rod'?{len:S.len,d:ageOf(S.len)[3]}:{}),...o});
 const AGES=[[20,'0 to 1 yr',11,7],[22,'1 to 4 yrs',12,7.5],[30,'5 to 10 yrs',14,8.5],[38,'Adult',17,12]];
 const lenOf=o=>+o.len||+S.len;
@@ -737,7 +737,7 @@ function render(){
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
   for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd']])$(i).value=S[k];
 }
-for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();const wide=S.items.filter(o=>o.w>=S.W-.05);S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);if(k==='W')for(const o of wide)o.w=S.W;save()}render()};
+for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();const wide=S.items.filter(o=>o.w>=S.W-.05),nv=Math.max(lo,Math.min(hi,v));if(nv!==S[k]&&(S.who??'Ella')==='Ella')S.who='My';S[k]=nv;S.ow=Math.min(S.ow,S.W);if(k==='W')for(const o of wide)o.w=S.W;save()}render()};
 $('who').onchange=e=>{mark();S.who=tidy(e.target.value);save();render()};
 /* ---------- saved layouts, files, build details and compare ---------- */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
