@@ -55,8 +55,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
 <header><h1>Ella's Closet Planner <small style="font-size:12px;font-weight:400;color:var(--mute)">by Drew</small></h1><button id="undo" class="main" style="font-size:16px;font-weight:700;padding:8px 22px">↶ Undo</button></header>
-<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"><div id="saves"><button id="compare">Compare</button><div id="minis"></div></div></div></div>
-<div class="row"><button id="front">Front view</button><button id="top">Top view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
+<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"><div id="views"><button id="front">Front view</button><button id="top">Top view</button></div><div id="saves"><button id="compare">Compare</button><div id="minis"></div></div></div></div>
+<div class="row"><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
 </div>
 <div id="cmp" hidden><div id="chead"><div id="cpick"></div><button id="cclose" class="main">✕ Close</button></div><div id="cgrid"></div></div>
 <div id="details" hidden><div id="dhead"><button id="dclose" class="main">✕ Close</button><button id="print">Print</button><button id="sheetfile">Save sheet file</button><button id="copy">Copy list</button></div><div id="sheet"></div></div>
@@ -143,8 +143,11 @@ body:not(.extras) .t-options,body:not(.extras) .t-view,body:not(.extras) #clothe
 #saves>#minis>.slot{justify-content:center;align-items:center;border:2px dashed var(--mute);color:var(--mute);min-height:44px;padding:4px;font-size:12px}
 .mini.slot::after{display:none}
 body.phone #extras{flex:none;order:1}body.phone #saves{order:0}body.phone #side .t-options,body.phone #side .t-view{order:3}
-body.phone #side .t-age{display:none}
-body.phone #agesel{flex:1.2;min-width:0;width:auto;min-height:38px;padding:4px}
+body.phone .row{display:none}
+#views{position:absolute;top:8px;right:8px;z-index:1;display:flex;flex-direction:column;gap:5px}
+#views button{padding:6px 8px;font-size:12px;border-radius:8px}
+#insp .ages button.on{background:var(--acc);color:var(--accink)}
+#insp .g4.ages{grid-template-columns:repeat(4,minmax(0,1fr))!important}#insp .ages button{font-size:12px!important;padding:2px!important}
 body.phone #saves{position:static;width:auto;flex:none;flex-direction:row;flex-wrap:nowrap;gap:5px;pointer-events:auto}
 body.phone #saves>#minis{order:1;flex:4 1 0;min-width:0;flex-direction:row}
 body.phone #saves>#compare{order:2;flex:1 1 0;min-width:0;padding:2px}
@@ -172,7 +175,6 @@ body.phone #cpick button{min-width:0}
 @media(orientation:landscape){body.phone .wrap{flex-direction:row}body.phone #side{width:44%;height:auto}body.phone #cgrid canvas{height:52vh}}
 </style>
 <div id="p1" style="display:contents">
-<div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card" id="warns"></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
@@ -201,6 +203,8 @@ const TYPES={
 };
 const BOX={baby:['Baby',5.5,4.5,8],kid:['Kid',7.5,4.5,11],women:['Women',8.5,5.5,13.5],men:['Men',9.5,6,14.5]};
 const make=(type,o={})=>({id:S.next++,type,x:0,...TYPES[type],...o});
+const AGES=[[20,'0 to 1 yr'],[22,'1 to 4 yrs'],[30,'5 to 10 yrs'],[38,'Adult']];
+const lenOf=o=>+o.len||+S.len;
 const snap=v=>Math.round(v*2)/2;
 let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:20,items:[]}, sel=null, undo=[], showC=true, showL=true;
 
@@ -313,7 +317,7 @@ function drawItem(it){
     for(const fx of [x+.2,x+w-.2]){const f=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.35,.4,20),r.material.clone());f.rotation.z=Math.PI/2;f.position.set(fx,y,d);g.add(shade(f))}
     box(g,w,3,9,x,y-1.5,d-4.5,0,false,{transparent:true,opacity:0,depthWrite:false});
     if(showC){const cols=[0xf2a7bb,0xfff1d6,0xa9cfc0,0xc6b4e3,0xf6c99f,0xaac7e8,0xffffff,0xe98f98];
-      const L=+S.len, cw=Math.min(L*.62,S.D-3);
+      const L=lenOf(it), cw=Math.min(L*.62,S.D-3);
       for(let i=0,px=x+1.6;px<x+w-2;px+=2.45,i++){
         const short=[1,.86,.95,.8,1,.9,.84][i%7];
         garment(g,px,y-1.1,cw*(i%3?1:.94),(L-4.2)*short,cols[(i*3)%8],[0,1,2,0,1][i%5],d);
@@ -439,12 +443,12 @@ function snapBin(it,wx=it.x,wy=it.y){
     if(o.type==='drawers'||o.type==='bin')flat(o.x,o.x+o.w,o.y+o.h,zo(o));
     if(o.type==='tower'){const gap=(o.h-T)/o.n;const k=o.bin?o.cols:1,cw=(o.w-T)/k;if(w<=cw-T+.05&&h<=gap-T+.05)for(let i=0;i<o.n;i++)for(let j=0;j<k;j++)spots.push({x:o.x+T+j*cw+(cw-T-w)/2,y:o.y+i*gap+T,z:0,in:o})}
   }
-  const L=+S.len;let best=null,bs=1e9;
+  let best=null,bs=1e9;
   for(const p of spots){
     if(p.y+h>S.H+.05)continue;const z=p.y<S.sh?S.sd:p.z;
     if(others.some(o=>o!==p.in&&o.type!=='rod'&&p.x<o.x+o.w-.05&&o.x<p.x+w-.05&&p.y<o.y+o.h-.05&&o.y<p.y+h-.05&&z<zo(o)+o.d-.05&&zo(o)<z+d-.05))continue;
     let cost=Math.hypot(p.x-wx,p.y-wy)-(p.in?3:0);
-    if(others.some(o=>o.type==='rod'&&p.x<o.x+o.w&&o.x<p.x+w&&p.y<o.y+1&&p.y+h>o.y+.65-L&&z+d>o.d-6))cost+=30;
+    if(others.some(o=>o.type==='rod'&&p.x<o.x+o.w&&o.x<p.x+w&&p.y<o.y+1&&p.y+h>o.y+.65-lenOf(o)&&z+d>o.d-6))cost+=30;
     if(cost<bs){bs=cost;best=p}
   }
   if(best){it.x=best.x;it.y=best.y;it.z=best.y<S.sh?0:best.z}
@@ -543,8 +547,9 @@ function editor(){
   if(it.type==='bin'){}else if(!org)f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
   if(it.bin&&it.type!=='bin'){for(const k of ['w','h']){const i=f.findIndex(a=>a[0]===k);if(i>=0)f.splice(i,1)}if(it.type==='tower')f.push(['cols','Across',1])}
-  el.innerHTML=`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  el.innerHTML=(it.type==='rod'?`<label>Clothes</label><div class="g4 ages" style="margin:2px 0 4px">${AGES.map(([v,name])=>`<button data-age="${v}"${v===lenOf(it)?' class="on"':''}>${name}</button>`).join('')}</div>`:'')+`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
   const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
+  el.querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{mark();it.len=S.len=+b.dataset.age;save();render()});
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
   el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
   el.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{mark();it.size=b.dataset.size;if(it.type==='shoe')it.d=BOX[it.size][3];if(it.type==='bin')snapBin(it);else clamp(it);save();render()});
@@ -569,12 +574,12 @@ function editor(){
 }
 const inCubby=(b,t)=>b.type==='bin'&&t.type==='tower'&&b.x>=t.x-.05&&b.x+b.w<=t.x+t.w+.05&&b.y>=t.y-.05&&b.y+b.h<=t.y+t.h+.05;
 function warnings(all){
-  const out=[],L=+S.len,a=S.items;
+  const out=[],a=S.items;
   const xo=(p,q)=>p.x<q.x+q.w-.05&&q.x<p.x+p.w-.05;
   for(let i=0;i<a.length;i++){const p=a[i];
     for(let j=i+1;j<a.length;j++){const q=a[j];if(p.type!=='rod'&&q.type!=='rod'&&!inCubby(p,q)&&!inCubby(q,p)&&xo(p,q)&&p.y<q.y+q.h-.05&&q.y<p.y+p.h-.05&&zo(p)<zo(q)+q.d-.05&&zo(q)<zo(p)+p.d-.05)out.push(`${TYPES[p.type].name} and ${TYPES[q.type].name} overlap.`)}
     if(p.type==='rod'){
-      const low=p.y+.65-L;
+      const low=p.y+.65-lenOf(p);
       if(low<S.sh)out.push(`Clothes on the rod at ${fr(p.y)} would reach the step or floor.`);
       for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&zo(q)+q.d>p.d-6){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);if(!all)break}
     }
@@ -663,8 +668,7 @@ function render(){
   const s=supply();
   text=`Ella's Closet (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
-  document.querySelectorAll('[data-age]').forEach(b=>b.classList.toggle('on',+b.dataset.age===age[0]));
-  if($('agesel'))$('agesel').value=age[0];
+  S.items.forEach(i=>{if(i.type==='rod'&&!i.len)i.len=S.len});
   $('nofront').classList.toggle('on',!!S.open);$('nofront').textContent=S.open?'Restore front wall':'Remove front wall';
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
   for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd']])$(i).value=S[k];
@@ -719,6 +723,7 @@ function cleanState(o){
     for(const k of ['id','x','y','z','w','h','d','n','cols','rows','count','slot','on'])if(k in i)q[k]=Math.max(0,Math.min(1e6,num(i[k],0)));
     for(const k of ['n','cols','rows','count'])if(k in q)q[k]=Math.max(1,Math.min(12,Math.round(q[k])));
     for(const k of ['front','flat'])if(k in i)q[k]=!!i[k];
+    if(i.type==='rod'&&+i.len)q.len=Math.max(0,Math.min(240,+i.len));
     if(Object.hasOwn(BINS,i.bin))q.bin=String(i.bin);
     if(i.type==='bin')q.size=Object.hasOwn(BINS,i.size)?String(i.size):'11';
     if(i.type==='shoe'||i.type==='organizer')q.size=Object.hasOwn(BOX,i.size)?i.size:'men';
@@ -768,7 +773,7 @@ function minis(){
   if(saved.length<4){const b=document.createElement('button');b.id='keep';b.className='mini slot';b.textContent='Save layout';b.onclick=saveLayout;box.appendChild(b)}
   $('compare').hidden=!saved.length;
 }
-function saveLayout(){let n=1;while(saved.some(v=>v.name==='Layout '+n))n++;saved.push({name:'Layout '+n,state:JSON.stringify(S)});keepSaved();minis();const i=[...$('minis').querySelectorAll('input')].pop();i.focus();i.select()}
+function saveLayout(){let n=1;while(saved.some(v=>v.name==='Layout '+n))n++;saved.push({name:'Layout '+n,state:JSON.stringify(S)});keepSaved();minis();if(!document.body.classList.contains('phone')){const i=[...$('minis').querySelectorAll('input')].pop();i.focus();i.select()}}
 let cyaw=.45,cpitch=.18,cviews=[],cwait=0;
 function turnAll(){cwait=0;for(const v of cviews)snapshot(v.state,cyaw,cpitch,v.canvas,true);draw()}
 function turnable(c){
@@ -798,14 +803,13 @@ for(const ev of ['pointerdown','pointerup','wheel'])$('saves').addEventListener(
 $('starter').onclick=()=>{mark();sel=null;starter();save();render()};
 $('clear').onclick=()=>{mark();sel=null;S.items=[];save();render()};
 $('undo').onclick=()=>{if(undo.length){S=JSON.parse(undo.pop());sel=null;save();render()}};
+$('views').onpointerdown=$('views').onpointerup=e=>e.stopPropagation();
 $('front').onclick=()=>{yaw=0;pitch=0;zoom=1;frame()};
 $('top').onclick=()=>{yaw=0;pitch=1.54;zoom=1;frame()};
 $('clothes').onclick=e=>{showC=!showC;e.target.classList.toggle('on',showC);draw()};
 $('dims').onclick=e=>{showL=!showL;e.target.classList.toggle('on',showL);draw()};
 const DOORS={curtain:['Curtain','Full opening and no swing room. Screw the rod brackets into the wall.'],doors:['Swing doors','Full opening. Each door needs about 18\" of room to swing.'],bifold:['Bifold','Folds to the left. Takes a few inches of the opening.'],accordion:['Accordion','What you have now. It stacks on the left side of the opening.'],sliding:['Sliding','Two panels on a track. Only half the closet is open at a time.'],barn:['Barn door','Slides along the outside wall. Needs about 40\" of clear wall beside the opening.'],none:['None','Open closet.']};
 for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button');b.textContent=v[0];b.dataset.door=k;b.onclick=()=>{mark();S.door=k;save();render()};$('doorb').appendChild(b)}
-const AGES=[[20,'0 to 1 yr'],[22,'1 to 4 yrs'],[30,'5 to 10 yrs'],[38,'Adult']];
-for(const [L,name] of AGES){const b=document.createElement('button');b.textContent=name;b.dataset.age=L;b.onclick=()=>{mark();S.len=L;save();render()};$('ageb').appendChild(b)}
 $('nofront').onclick=()=>{mark();S.open=!S.open;save();render()};
 $('doormore').onclick=e=>{const h=!$('doorbox').hidden;$('doorbox').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);render();if(!h)$('doorbox').scrollIntoView({block:'nearest'})};
 $('more').onclick=e=>{const h=!$('sizes').hidden;$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
@@ -813,20 +817,16 @@ render();
 minis();
 /* ---------- phone layout ---------- */
 {const q=matchMedia('(pointer:coarse), (max-width:600px)'),side=$('side');
-const cards=[...document.querySelectorAll('#side .card')];cards.forEach((c,i)=>{c.classList.add(['t-age','t-add','t-warn'][i]||'t-options')});
+const cards=[...document.querySelectorAll('#side .card')];cards.forEach((c,i)=>{c.classList.add(['t-add','t-warn'][i]||'t-options')});
 // everything that isn't needed while designing sits behind one button
 const extras=document.createElement('button');extras.id='extras';extras.textContent='More';extras.setAttribute('aria-expanded','false');
-cards[3].before(extras);
+cards[2].before(extras);
 extras.onclick=()=>{const on=document.body.classList.toggle('extras');extras.textContent=on?'Less':'More';extras.setAttribute('aria-expanded',on);if(on)extras.scrollIntoView({block:'nearest'});frame()};
-const row=$('clothes').parentNode,age=document.createElement('select');age.id='agesel';age.setAttribute('aria-label','Clothes age');
-for(const b of $('ageb').children)age.add(new Option(b.textContent,b.dataset.age));
-age.onchange=()=>$('ageb').querySelector(`[data-age="${age.value}"]`).click();
-const syncAge=()=>{age.value=S.len};
+const row=$('clothes').parentNode;
 const view2=document.createElement('div');view2.className='card t-view';view2.innerHTML='<div class="g2"></div>';
 const place=()=>{document.body.classList.toggle('phone',q.matches);
-  if(q.matches){side.prepend($('insp'));row.append(age);view2.firstChild.append($('clothes'),$('dims'));side.append(view2,$('saves'))}
-  else{age.remove();$('top').after($('clothes'),$('dims'));view2.remove();$('stage').prepend($('insp'));$('view').appendChild($('saves'))}
-  syncAge();
+  if(q.matches){side.prepend($('insp'));view2.firstChild.append($('clothes'),$('dims'));side.append(view2,$('saves'))}
+  else{row.prepend($('clothes'),$('dims'));view2.remove();$('stage').prepend($('insp'));$('view').appendChild($('saves'))}
   frame()};
 q.addEventListener('change',place);place()}
 </script>
