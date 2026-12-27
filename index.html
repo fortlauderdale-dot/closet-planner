@@ -120,17 +120,15 @@ body.phone .wrap{display:flex;flex-direction:column;height:100vh;height:100dvh;p
 body.phone #left{align-self:stretch;position:static;flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;padding:0}
 body.phone header{margin-bottom:6px}body.phone h1{font-size:17px}body.phone #undo{padding:6px 16px!important}
 body.phone #stage{flex:1;height:auto;min-height:0}
-body.phone #saves button{font-size:17px}
-body.phone .row{flex-wrap:nowrap;gap:5px}body.phone .row button{flex:1;min-height:48px;padding:6px 2px;font-size:15px;white-space:nowrap}
+body.phone #saves button{font-size:14px}
+body.phone .row{flex-wrap:nowrap;gap:5px}body.phone .row button{flex:1;min-height:38px;padding:5px 2px;font-size:13.5px;white-space:nowrap}
 body.phone #zin,body.phone #zout,body.phone #split{display:none}
-body.phone #side{flex:none;height:44vh;height:44dvh;overflow-y:auto;gap:6px}
-body.phone #side button{min-height:50px;font-size:17px;border-radius:11px}
-body.phone #side #add button{font-size:16px;padding:4px 2px}
-body.phone .card{padding:8px}body.phone #side h2{font-size:15px;margin-bottom:6px}
-body.phone #side .mute,body.phone #side .warn{font-size:14px}
-body.phone #side .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.phone #side{flex:none;height:38vh;height:38dvh;overflow-y:auto;gap:6px}
+body.phone #side button{min-height:38px;font-size:14px}
+body.phone #side #add button{font-size:13.5px;padding:4px 2px}
+body.phone .card{padding:6px 8px}body.phone #side .mute,body.phone #side .warn{font-size:13px}
 body.phone #p1{display:contents!important}
-body.phone #side select{min-height:50px}
+body.phone #side select{min-height:38px}
 body.phone #add{grid-template-columns:repeat(3,minmax(0,1fr))}
 body.phone input,body.phone select,body.phone #side input,body.phone #side select{font-size:16px}
 body.phone #ptabs{display:grid;flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:sticky;top:0;z-index:3;background:var(--bg);padding-bottom:2px}
@@ -139,20 +137,19 @@ body.phone #saves{position:static;width:auto;flex:none;flex-direction:row;flex-w
 body.phone #saves>button{flex:1 1 40%}
 body.phone #saves>#minis{flex:1 0 100%;flex-direction:row}
 body.phone .mini{flex:0 0 calc(25% - 4px);height:128px}
-body.phone #side .mini button{min-height:0;font-size:16px;line-height:32px;padding:0 10px}
+body.phone #side .mini button{min-height:0;font-size:13px;line-height:24px;padding:0 7px}
 body.phone .mini input{font-size:16px;padding:2px 0}body.phone .mini::after{display:none}
-body.phone #insp{width:auto;max-height:none;flex:none;overflow:visible;border:2px solid var(--acc);border-radius:12px;background:var(--card);font-size:16px}
-body.phone #insp .ih{font-size:17px}body.phone #insp label{font-size:14px}
+body.phone #insp{width:auto;max-height:none;flex:none;overflow:visible;border:2px solid var(--acc);border-radius:12px;background:var(--card);font-size:14px}
 body.phone #insp .g3,body.phone #insp .g4,body.phone #insp .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
 body.phone #insp .step input{min-width:0;padding:5px 0}
 body.phone #side .t-add:has(#add){order:-1}body.phone #ptabs{order:-2}
-body.phone #insp .step button{width:48px}
+body.phone #insp .step button{width:38px}
 body.phone #side:has(#insp:not([hidden]))>:not(#insp){display:none!important}
 body.phone #cgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc(50% - 4px);justify-content:start;overflow-x:auto}
 body.phone #cgrid canvas{height:40vh}
 body.phone #cpick button{min-width:0}
-@media(min-width:700px){body.phone #cgrid{grid-auto-columns:calc(25% - 6px)}body.phone .mini{height:170px}body.phone #add{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(orientation:landscape) and (max-height:500px){body.phone #side button{min-height:44px;font-size:15px}body.phone .row button{min-height:40px}body.phone header h1{font-size:14px}}
+@media(min-width:700px){body.phone #cgrid{grid-auto-columns:calc(25% - 6px)}body.phone .mini{height:150px}body.phone #add{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(orientation:landscape) and (max-height:500px){body.phone header h1{font-size:14px}}
 @media(orientation:landscape){body.phone .wrap{flex-direction:row}body.phone #side{width:44%;height:auto}body.phone #cgrid canvas{height:52vh}}
 </style>
 <div id="p1" style="display:contents">
