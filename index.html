@@ -90,7 +90,7 @@ const TYPES={
  panel:{name:'Divider',w:T,h:72,d:14,y:0},
  shoe:{name:'Shoe Shelf',w:23,h:3,d:8,y:0,size:'baby',front:true},
  organizer:{name:'Shoe Organizer',w:18,h:10.5,d:8,y:0,size:'baby',cols:3,rows:2},
- bin:{name:'Bin',w:12,h:10,d:12,y:0},
+ bin:{name:'Bin',w:10.5,h:11,d:10.5,y:0,size:'11'},
  hooks:{name:'Hooks',w:18,h:3.5,d:3,y:48,n:3}
 };
 const BOX={baby:['Baby',5.5,4.5,8],kid:['Kid',7.5,4.5,11],women:['Women',8.5,5.5,13.5],men:['Men',9.5,6,14.5]};
@@ -233,7 +233,8 @@ function cast(e){const r=R.domElement.getBoundingClientRect();ray.setFromCamera(
 function hit(e){cast(e);for(const h of ray.intersectObjects(world.children,true)){if(!h.object.isMesh)continue;let o=h.object;while(o&&!o.userData.id)o=o.parent;if(o)return {id:o.userData.id,p:h.point}}return null}
 const flatOK=it=>it.type==='shelf'||it.type==='shoe';
 const zo=it=>!flatOK(it)?0:it.front?S.D-it.d:it.y<S.sh?S.sd:0;
-const clamp=it=>{if(it.type==='organizer'){const [,cw,ch,cd]=BOX[it.size];it.cols=Math.max(1,Math.min(it.cols,Math.floor((S.W-.5)/(cw+.5))));it.w=it.cols*(cw+.5)+.5;it.h=it.rows*(ch+.5)+.5;it.d=cd}it.w=Math.max(it.type==='panel'?T:4,Math.min(it.w,S.W));it.d=Math.min(it.d,S.D);it.h=Math.min(it.h,S.H);it.x=Math.max(0,Math.min(it.x,S.W-it.w));it.y=Math.max(flatOK(it)?0:S.sh,Math.min(it.y,S.H-(it.type==='rod'?1:it.h)));if(flatOK(it)&&it.y<S.sh)it.d=Math.min(it.d,S.D-S.sd)};
+const BINS={'11':[10.5,10.5,11],'13':[13,13,13]};
+const clamp=it=>{if(it.type==='bin'){it.size=BINS[it.size]?it.size:'11';[it.w,it.d,it.h]=BINS[it.size]}if(it.type==='organizer'){const [,cw,ch,cd]=BOX[it.size];it.cols=Math.max(1,Math.min(it.cols,Math.floor((S.W-.5)/(cw+.5))));it.w=it.cols*(cw+.5)+.5;it.h=it.rows*(ch+.5)+.5;it.d=cd}it.w=Math.max(it.type==='panel'?T:4,Math.min(it.w,S.W));it.d=Math.min(it.d,S.D);it.h=Math.min(it.h,S.H);it.x=Math.max(0,Math.min(it.x,S.W-it.w));it.y=Math.max(flatOK(it)?0:S.sh,Math.min(it.y,S.H-(it.type==='rod'?1:it.h)));if(flatOK(it)&&it.y<S.sh)it.d=Math.min(it.d,S.D-S.sd)};
 const cur=()=>S.items.find(i=>i.id===sel);
 view.addEventListener('pointerdown',e=>{
   view.setPointerCapture(e.pointerId); pts.set(e.pointerId,e);
@@ -259,7 +260,7 @@ view.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.45,Math.min(
 /* ---------- panels ---------- */
 for(const [k,t] of Object.entries(TYPES)){
   const b=document.createElement('button');b.textContent=k==='hooks'||k==='bin'||k==='rod'?'+ '+(k==='rod'?'Rod':t.name):'+ '+t.name.replace('Cubby Tower','Cubbies').replace('Shoe Shelf','Shoes').replace('Shoe Organizer','Organizer');
-  b.onclick=()=>{mark();const it=make(k);it.x=k==='organizer'||k==='shoe'?0:snap((S.W-it.w)/2);if(k==='panel'){it.h=Math.min(72,S.H)}clamp(it);S.items.push(it);sel=it.id;save();render()};
+  b.onclick=()=>{mark();const it=make(k);it.x=['organizer','shoe','bin'].includes(k)?0:snap((S.W-it.w)/2);if(k==='panel'){it.h=Math.min(72,S.H)}clamp(it);S.items.push(it);sel=it.id;save();render()};
   $('add').appendChild(b);
 }
 function editor(){
@@ -268,10 +269,11 @@ function editor(){
   const f=[],org=it.type==='organizer';
   if(it.type!=='panel'&&!org)f.push(['w','Width',1]);
   f.push(['x','From left wall',1],['y','From floor',1]);
-  if(['panel','drawers','tower','bin'].includes(it.type))f.push(['h','Height',1]);
-  if(!org)f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
+  if(it.type==='bin'){const i=f.findIndex(a=>a[0]==='w');if(i>=0)f.splice(i,1)}
+  if(['panel','drawers','tower'].includes(it.type))f.push(['h','Height',1]);
+  if(it.type==='bin'){}else if(!org)f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
-  el.innerHTML=`<div class="${f.length>3?'g4':'g3'}" style="margin:6px 0">${f.map(([k,l])=>`<label>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${org?`Each cubby: ${fr(BOX[it.size][1])} W x ${fr(BOX[it.size][2])} H x ${fr(BOX[it.size][3])} D.`:`Fits ${Math.floor(it.w/(BOX[it.size||'men'][1]+.25))} across. Box: ${fr(BOX[it.size||'men'][1])} W x ${fr(BOX[it.size||'men'][2])} H x ${fr(BOX[it.size||'men'][3])} L.`}</div>`:''}<div class="${flatOK(it)?'g5':'g3'}">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="front"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  el.innerHTML=`<div class="${f.length>3?'g4':'g3'}" style="margin:6px 0">${f.map(([k,l])=>`<label>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${org?`Each cubby: ${fr(BOX[it.size][1])} W x ${fr(BOX[it.size][2])} H x ${fr(BOX[it.size][3])} D.`:`Fits ${Math.floor(it.w/(BOX[it.size||'men'][1]+.25))} across. Box: ${fr(BOX[it.size||'men'][1])} W x ${fr(BOX[it.size||'men'][2])} H x ${fr(BOX[it.size||'men'][3])} L.`}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${fr(it.w)} W x ${fr(it.h)} H x ${fr(it.d)} D.</div>`:''}<div class="${flatOK(it)?'g5':'g3'}">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="front"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
   const set=(k,v)=>{if(!isFinite(v))return;mark();it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);save();render()};
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
   el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
@@ -318,7 +320,7 @@ function supply(){
       C('Drawer front','3/4"',w-.25,fh-.25,it.n);C('Drawer box side','1/2"',sl,bh,2*it.n);C('Drawer box front and back','1/2"',w-3.5,bh,2*it.n);C('Drawer bottom','1/4"',w-2.5,sl,it.n);
       B(`${sl}" side mount drawer slides (pair)`,it.n);B('Drawer pulls',it.n)}
     if(it.type==='organizer'){const [name,cw,ch]=BOX[it.size];C(`${name} shoe organizer top, bottom and shelves`,'1/2"',w,d,it.rows+1);C(`${name} shoe organizer uprights`,'1/2"',ch,d,(it.cols+1)*it.rows);C('Shoe organizer back','1/4"',h,w)}
-    if(it.type==='bin')B(`Fabric bin, ${fr(w)} x ${fr(d)} x ${fr(h)}`);
+    if(it.type==='bin')B(`${it.size||11}" fabric bin (${fr(w)} x ${fr(d)} x ${fr(h)})`);
     if(it.type==='hooks'){C('Hook board','3/4"',w,3.5);B('Coat hooks',it.n)}
   }
   if(S.items.some(i=>i.type!=='bin')){B('1 1/4" wood screws (1 box)');B('2 1/2" screws for wall studs (1 box)')}
