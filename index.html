@@ -202,9 +202,10 @@ const TYPES={
  hooks:{name:'Hooks',w:18,h:3.5,d:3,y:48,n:3}
 };
 const BOX={baby:['Baby',5.5,4.5,8],kid:['Kid',7.5,4.5,11],women:['Women',8.5,5.5,13.5],men:['Men',9.5,6,14.5]};
-const make=(type,o={})=>({id:S.next++,type,x:0,...TYPES[type],...o});
-const AGES=[[20,'0 to 1 yr'],[22,'1 to 4 yrs'],[30,'5 to 10 yrs'],[38,'Adult']];
+const make=(type,o={})=>({id:S.next++,type,x:0,...TYPES[type],...(type==='rod'?{len:S.len,d:ageOf(S.len)[3]}:{}),...o});
+const AGES=[[20,'0 to 1 yr',11,7],[22,'1 to 4 yrs',12,7.5],[30,'5 to 10 yrs',14,8.5],[38,'Adult',17,12]];
 const lenOf=o=>+o.len||+S.len;
+const ageOf=len=>AGES.reduce((a,b)=>Math.abs(b[0]-len)<Math.abs(a[0]-len)?b:a);
 const snap=v=>Math.round(v*2)/2;
 let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:20,items:[]}, sel=null, undo=[], showC=true, showL=true;
 
@@ -212,7 +213,7 @@ const opening=()=>S.open?[S.W,S.H]:[S.ow,S.oh];
 function starter(){
   // one rod across, sized for 0 to 1 yr, ready to build from
   const oh=opening()[1], top=Math.min(S.H-12,oh-12);
-  S.items=[make('rod',{x:0,w:S.W,y:Math.min(65,top-3),len:AGES[0][0]})];
+  S.items=[make('rod',{x:0,w:S.W,y:Math.min(65,top-3),len:AGES[0][0],d:AGES[0][3]})];
   S.len=AGES[0][0];
 }
 function valid(s){return s&&s.v===2&&Array.isArray(s.items)&&s.W>0}
@@ -312,7 +313,7 @@ function drawItem(it){
     for(const fx of [x+.2,x+w-.2]){const f=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.35,.4,20),r.material.clone());f.rotation.z=Math.PI/2;f.position.set(fx,y,d);g.add(shade(f))}
     box(g,w,3,9,x,y-1.5,d-4.5,0,false,{transparent:true,opacity:0,depthWrite:false});
     if(showC){const cols=[0xf2a7bb,0xfff1d6,0xa9cfc0,0xc6b4e3,0xf6c99f,0xaac7e8,0xffffff,0xe98f98];
-      const L=lenOf(it), cw=Math.min(L*.62,S.D-3);
+      const L=lenOf(it), cw=Math.min(ageOf(L)[2],S.D-3);
       for(let i=0,px=x+1.6;px<x+w-2;px+=2.45,i++){
         const short=[1,.86,.95,.8,1,.9,.84][i%7];
         garment(g,px,y-1.1,cw*(i%3?1:.94),(L-4.2)*short,cols[(i*3)%8],[0,1,2,0,1][i%5],d);
@@ -443,7 +444,7 @@ function snapBin(it,wx=it.x,wy=it.y){
     if(p.y+h>S.H+.05)continue;const z=p.y<S.sh?S.sd:p.z;
     if(others.some(o=>o!==p.in&&o.type!=='rod'&&p.x<o.x+o.w-.05&&o.x<p.x+w-.05&&p.y<o.y+o.h-.05&&o.y<p.y+h-.05&&z<zo(o)+o.d-.05&&zo(o)<z+d-.05))continue;
     let cost=Math.hypot(p.x-wx,p.y-wy)-(p.in?3:0);
-    if(others.some(o=>o.type==='rod'&&p.x<o.x+o.w&&o.x<p.x+w&&p.y<o.y+1&&p.y+h>o.y+.65-lenOf(o)&&z+d>o.d-6))cost+=30;
+    if(others.some(o=>o.type==='rod'&&p.x<o.x+o.w&&o.x<p.x+w&&p.y<o.y+1&&p.y+h>o.y+.65-lenOf(o)&&z+d>o.d-ageOf(lenOf(o))[2]/2))cost+=30;
     if(cost<bs){bs=cost;best=p}
   }
   if(best){it.x=best.x;it.y=best.y;it.z=best.y<S.sh?0:best.z}
@@ -544,7 +545,7 @@ function editor(){
   if(it.bin&&it.type!=='bin'){for(const k of ['w','h']){const i=f.findIndex(a=>a[0]===k);if(i>=0)f.splice(i,1)}if(it.type==='tower')f.push(['cols','Across',1])}
   el.innerHTML=(it.type==='rod'?`<label>Clothes</label><div class="g4 ages" style="margin:2px 0 4px">${AGES.map(([v,name])=>`<button data-age="${v}"${v===lenOf(it)?' class="on"':''}>${name}</button>`).join('')}</div>`:'')+`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
   const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
-  el.querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{mark();it.len=S.len=+b.dataset.age;save();render()});
+  el.querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{mark();it.len=S.len=+b.dataset.age;it.d=ageOf(it.len)[3];save();render()});
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
   el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
   el.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{mark();it.size=b.dataset.size;if(it.type==='shoe')it.d=BOX[it.size][3];if(it.type==='bin')snapBin(it);else clamp(it);save();render()});
@@ -576,7 +577,7 @@ function warnings(all){
     if(p.type==='rod'){
       const low=p.y+.65-lenOf(p);
       if(low<S.sh)out.push(`Clothes on the rod at ${fr(p.y)} would reach the step or floor.`);
-      for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&zo(q)+q.d>p.d-6){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);if(!all)break}
+      for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&zo(q)+q.d>p.d-ageOf(lenOf(p))[2]/2){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);if(!all)break}
     }
   }
   const [ow]=opening(),off=(S.W-ow)/2;
