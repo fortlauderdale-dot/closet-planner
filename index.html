@@ -519,7 +519,7 @@ view.addEventListener('pointermove',e=>{
   if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<(e.pointerType==='touch'?10:6))return;
   const it=cur(),p=new THREE.Vector3();cast(e);if(!it||!ray.ray.intersectPlane(drag.plane,p))return;
   if(!drag.moved){mark();drag.moved=true;delete it.on}
-  it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else{clamp(it);fitIn(it,p.x)}if(drag.anchors)reflow(it,drag.anchors);draw();
+  it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else{clamp(it);rest(it,p.x);fitIn(it,p.x)}if(drag.anchors)reflow(it,drag.anchors);draw();
 });
 const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&(drag.pick||sel)){sel=drag.pick||null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}else if(drag&&!drag.orbit&&drag.tap&&drag.tap!==sel){sel=drag.tap;render()}drag=null;pinch=0;$('insp').hidden=!cur();frame()};
 view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
@@ -540,7 +540,25 @@ function fitIn(it,cx){
   let [l,r]=span(it,cx);
   if(it.type==='drawers'){const [ow]=opening(),off=(S.W-ow)/2;l=Math.max(l,off);r=Math.min(r,off+ow)}
   if(box?r-l>=8&&r-l<=30:r-l>=4){it.x=l;it.w=r-l}
-  clamp(it);
+  clamp(it);flush(it);
+}
+// a shelf comes forward to line up with whatever it sits on or runs into
+function flush(it){
+  if(it.type!=='shelf'||it.dset||it.bin||it.front)return;
+  let d=TYPES.shelf.d;
+  for(const o of S.items){
+    if(o===it||!['panel','drawers','tower'].includes(o.type))continue;
+    const over=o.x<it.x+it.w-.05&&it.x<o.x+o.w-.05, on=over&&Math.abs(it.y-(o.y+o.h))<=2;
+    const beside=it.y>=o.y&&it.y<o.y+o.h&&(Math.abs(o.x+o.w-it.x)<.1||Math.abs(it.x+it.w-o.x)<.1);
+    if(on||beside)d=Math.max(d,o.d);
+  }
+  it.d=Math.min(maxD(it),d);
+}
+// drop a shelf near the top of drawers or cubbies and it sits right on them
+function rest(it,cx){
+  if(it.type!=='shelf')return;
+  const o=S.items.find(o=>(o.type==='drawers'||o.type==='tower')&&cx>=o.x&&cx<=o.x+o.w&&Math.abs(it.y-(o.y+o.h))<=2);
+  if(o)it.y=o.y+o.h;
 }
 // keeps new shelves and rods from landing right on top of each other
 function crowded(it){
@@ -592,7 +610,7 @@ function editor(){
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
   if(it.bin&&it.type!=='bin'){for(const k of ['w','h']){const i=f.findIndex(a=>a[0]===k);if(i>=0)f.splice(i,1)}if(it.type==='tower')f.push(['cols','Across',1])}
   el.innerHTML=(it.type==='rod'?`<label>Clothes</label><div class="g4 ages" style="margin:2px 0 4px">${AGES.map(([v,name])=>`<button data-age="${v}"${v===lenOf(it)?' class="on"':''}>${name}</button>`).join('')}</div>`:'')+`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"${document.body.classList.contains('phone')?' readonly tabindex="-1"':''}><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'&&it.bin?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
-  const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
+  const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;if(k==='d'&&it.type==='shelf')it.dset=true;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
   el.querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{mark();it.len=S.len=+b.dataset.age;it.d=ageOf(it.len)[3];save();render()});
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
   el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
@@ -706,7 +724,7 @@ function pack(list,t){
 }
 let text='';
 function render(){
-  S.items.forEach(clamp);sync();save();draw();editor();
+  S.items.forEach(clamp);S.items.forEach(flush);sync();save();draw();editor();
   const bad=warnings();$('warns').innerHTML=bad.map(w=>`<p class="warn">${w}</p>`).join('')+(bad.length?'<button id="fixit" class="main" style="width:100%;margin-top:5px">Fix it for me</button>':'');
   if(bad.length)$('fixit').onclick=fixAll;
   const s=supply();
@@ -766,7 +784,7 @@ function cleanState(o){
   out.items=o.items.slice(0,150).filter(i=>i&&Object.hasOwn(TYPES,i.type)).map(i=>{const q={type:i.type};
     for(const k of ['id','x','y','z','w','h','d','n','cols','rows','count','slot','on'])if(k in i)q[k]=Math.max(0,Math.min(1e6,num(i[k],0)));
     for(const k of ['n','cols','rows','count'])if(k in q)q[k]=Math.max(1,Math.min(12,Math.round(q[k])));
-    for(const k of ['front','flat'])if(k in i)q[k]=!!i[k];
+    for(const k of ['front','flat','dset'])if(k in i)q[k]=!!i[k];
     if(i.type==='rod'&&+i.len)q.len=Math.max(0,Math.min(240,+i.len));
     if(Object.hasOwn(BINS,i.bin))q.bin=String(i.bin);
     if(i.type==='bin')q.size=Object.hasOwn(BINS,i.size)?String(i.size):'11';
