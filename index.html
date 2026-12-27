@@ -336,12 +336,35 @@ function sync(){ // bins stay with their shelf when it moves
   }
 }
 const clamp=it=>{autoFit(it);if(it.type==='bin'){it.size=BINS[it.size]?it.size:'11';[it.w,it.d,it.h]=BINS[it.size]}if(it.type==='organizer'){const [,cw,ch,cd]=BOX[it.size];it.cols=Math.max(1,Math.min(it.cols,Math.floor((S.W-.5)/(cw+.5))));it.w=it.cols*(cw+.5)+.5;it.h=it.rows*(ch+.5)+.5;it.d=cd}it.w=Math.max(it.type==='panel'?T:4,Math.min(it.w,S.W));it.d=Math.min(it.d,S.D);it.h=Math.min(it.h,S.H);it.x=Math.max(0,Math.min(it.x,S.W-it.w));it.y=Math.max(flatOK(it)||it.type==='bin'?0:S.sh,Math.min(it.y,S.H-(it.type==='rod'?1:it.h)));if(flatOK(it)&&it.y<S.sh)it.d=Math.min(it.d,S.D-S.sd)};
+// pieces that sit against a divider, on either side, keep filling up to it when it moves
+function anchors(p){
+  const low=legged(p)?0:p.y-.5,out=[];
+  for(const q of S.items){
+    if(!['rod','shelf','shoe','drawers','tower','organizer'].includes(q.type))continue;
+    if(q.y>p.y+p.h+.5||q.y+(q.type==='rod'?1:q.h)<low)continue;
+    if(Math.abs(q.x+q.w-p.x)<=2)out.push({id:q.id,left:true,far:q.x});
+    else if(Math.abs(q.x-(p.x+T))<=2)out.push({id:q.id,left:false,far:q.x+q.w});
+  }
+  return out;
+}
+function reflow(p,list){
+  for(const a of list){const q=S.items.find(i=>i.id===a.id);if(!q)continue;
+    const x=a.left?a.far:p.x+T,w=Math.max(4,a.left?p.x-a.far:a.far-x);
+    q.x=x;
+    if(q.type==='organizer')q.cols=Math.max(1,Math.floor((w-.5)/(BOX[q.size][1]+.5)));
+    else if(q.bin&&q.type==='shelf')q.count=Math.max(1,Math.floor((w-GAP)/(BINS[q.bin][0]+GAP)));
+    else if(q.bin&&q.type==='tower')q.cols=Math.max(1,Math.floor((w-T)/(BINS[q.bin][0]+GAP+T)));
+    else q.w=w;
+    clamp(q);if(!a.left&&q.x<x)q.x=x;
+    if(q.bin&&q.type!=='bin')fill(q);
+  }
+}
 const cur=()=>S.items.find(i=>i.id===sel);
 view.addEventListener('pointerdown',e=>{
   view.setPointerCapture(e.pointerId); pts.set(e.pointerId,e);
   if(pts.size===2){drag=null;const [a,b]=[...pts.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);return}
   const h=hit(e);
-  if(h){sel=h.id;const it=cur(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-h.p.z);drag={plane,px:h.p.x,py:h.p.y,x:it.x,y:it.y,moved:false,sx:e.clientX,sy:e.clientY};render()}
+  if(h){sel=h.id;const it=cur(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-h.p.z);drag={plane,px:h.p.x,py:h.p.y,x:it.x,y:it.y,moved:false,sx:e.clientX,sy:e.clientY,anchors:it.type==='panel'?anchors(it):null};render()}
   else drag={orbit:true,sx:e.clientX,sy:e.clientY,moved:false};
 });
 view.addEventListener('pointermove',e=>{
@@ -352,7 +375,7 @@ view.addEventListener('pointermove',e=>{
   if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;
   const it=cur(),p=new THREE.Vector3();cast(e);if(!it||!ray.ray.intersectPlane(drag.plane,p))return;
   if(!drag.moved){mark();drag.moved=true;delete it.on}
-  it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else clamp(it);draw();
+  it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else clamp(it);if(drag.anchors)reflow(it,drag.anchors);draw();
 });
 const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&sel){sel=null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}drag=null;pinch=0;$('insp').hidden=!cur();frame()};
 view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
@@ -377,8 +400,8 @@ function editor(){
   if(it.type==='bin'){}else if(!org)f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
   if(it.bin&&it.type!=='bin'){for(const k of ['w','h']){const i=f.findIndex(a=>a[0]===k);if(i>=0)f.splice(i,1)}if(it.type==='tower')f.push(['cols','Across',1])}
-  el.innerHTML=`<div class="${f.length>3?'g4':'g3'}" style="margin:6px 0">${f.map(([k,l])=>`<label>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${org?`Each cubby: ${fr(BOX[it.size][1])} W x ${fr(BOX[it.size][2])} H x ${fr(BOX[it.size][3])} D.`:`Fits ${Math.floor(it.w/(BOX[it.size||'men'][1]+.25))} across. Box: ${fr(BOX[it.size||'men'][1])} W x ${fr(BOX[it.size||'men'][2])} H x ${fr(BOX[it.size||'men'][3])} L.`}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${fr(it.w)} W x ${fr(it.h)} H x ${fr(it.d)} D.</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="${flatOK(it)?'g5':'g3'}">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="front"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
-  const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
+  el.innerHTML=`<div class="${f.length>3?'g4':'g3'}" style="margin:6px 0">${f.map(([k,l])=>`<label>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${org?`Each cubby: ${fr(BOX[it.size][1])} W x ${fr(BOX[it.size][2])} H x ${fr(BOX[it.size][3])} D.`:`Fits ${Math.floor(it.w/(BOX[it.size||'men'][1]+.25))} across. Box: ${fr(BOX[it.size||'men'][1])} W x ${fr(BOX[it.size||'men'][2])} H x ${fr(BOX[it.size||'men'][3])} L.`}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${fr(it.w)} W x ${fr(it.h)} H x ${fr(it.d)} D.</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="${flatOK(it)?'g5':'g3'}">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="front"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
   el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
   el.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{mark();it.size=b.dataset.size;if(it.type==='shoe')it.d=BOX[it.size][3];if(it.type==='bin')snapBin(it);else clamp(it);save();render()});
