@@ -54,7 +54,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 @media(max-width:820px){#stage{height:56vh}}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
-<header><h1>Ella's Closet Planner <small style="font-size:12px;font-weight:400;color:var(--mute)">by Drew</small></h1><button id="undo" class="main" style="font-size:14px;font-weight:700;padding:0 14px;height:26px;line-height:1;flex:none">↶ Undo</button></header>
+<header><h1><span id="ttl">Ella's Closet Planner</span> <small style="font-size:12px;font-weight:400;color:var(--mute)">by Drew</small></h1><button id="undo" class="main" style="font-size:14px;font-weight:700;padding:0 14px;height:26px;line-height:1;flex:none">↶ Undo</button></header>
 <div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"><div id="views"><button id="front">Front view</button><button id="top">Top view</button><button id="clear">Clear</button></div><div id="saves"><button id="compare">Compare</button><div id="minis"></div></div></div></div>
 <div class="row"><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
 </div>
@@ -177,10 +177,10 @@ body.phone #cpick button{min-width:0}
 <div id="p1" style="display:contents">
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card" id="warns"></div>
-<div class="card"><div class="g2"><button id="starter">Starter layout</button><button id="more" aria-expanded="false">Sizes</button></div>
+<div class="card"><div class="g2"><button id="starter">Starter layout</button><button id="more" aria-expanded="false">Name &amp; sizes</button></div>
 <div class="g2" style="margin-top:5px"><button id="doormore" aria-expanded="false">Door covering</button><button id="nofront">Remove front wall</button></div>
 <div id="doorbox" hidden><div class="fit" id="doorb" style="margin-top:5px"></div></div>
-<div id="sizes" hidden><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
+<div id="sizes" hidden><label style="margin-top:6px">Whose closet<input id="who" maxlength="20" autocomplete="off"></label><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
 </div>
 <div class="card"><button id="bdetails" class="main" style="width:100%">Build details</button><div class="g2" style="margin-top:5px"><button id="send">Save layout file</button><button id="openf">Open layout file</button></div><input type="file" id="pickfile" accept=".json,application/json" hidden><div class="mute" id="filemsg"></div></div>
 </div>
@@ -202,6 +202,7 @@ const TYPES={
  hooks:{name:'Hooks',w:18,h:3.5,d:3,y:48,n:3}
 };
 const BOX={baby:['Baby',5.5,4.5,8],kid:['Kid',7.5,4.5,11],women:['Women',8.5,5.5,13.5],men:['Men',9.5,6,14.5]};
+const closetOf=()=>S.who===''?'Closet':`${S.who??'Ella'}'s Closet`;
 const make=(type,o={})=>({id:S.next++,type,x:0,...TYPES[type],...(type==='rod'?{len:S.len,d:ageOf(S.len)[3]}:{}),...o});
 const AGES=[[20,'0 to 1 yr',11,7],[22,'1 to 4 yrs',12,7.5],[30,'5 to 10 yrs',14,8.5],[38,'Adult',17,12]];
 const lenOf=o=>+o.len||+S.len;
@@ -728,14 +729,16 @@ function render(){
   const bad=warnings();$('warns').innerHTML=bad.map(w=>`<p class="warn">${w}</p>`).join('')+(bad.length?'<button id="fixit" class="main" style="width:100%;margin-top:5px">Fix it for me</button>':'');
   if(bad.length)$('fixit').onclick=fixAll;
   const s=supply();
-  text=`Ella's Closet (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
+  text=`${closetOf()} (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
   S.items.forEach(i=>{if(i.type==='rod'&&!i.len)i.len=S.len});
+  $('ttl').textContent=closetOf()+' Planner';document.title=$('ttl').textContent;if(document.activeElement!==$('who'))$('who').value=S.who??'Ella';
   $('nofront').classList.toggle('on',!!S.open);$('nofront').textContent=S.open?'Restore front wall':'Remove front wall';
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
   for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd']])$(i).value=S[k];
 }
-for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);save()}render()};
+for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();const wide=S.items.filter(o=>o.w>=S.W-.05);S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);if(k==='W')for(const o of wide)o.w=S.W;save()}render()};
+$('who').onchange=e=>{mark();S.who=tidy(e.target.value);save();render()};
 /* ---------- saved layouts, files, build details and compare ---------- */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tidy=t=>String(t||'').replace(/[<>&"'\\\/:*?|#]/g,'').trim().slice(0,30);
@@ -755,7 +758,7 @@ function diagram(p){
 function buildSheet(){
   const v=supply(),img=snapshot(JSON.stringify(S),0,0).img;
   const at=S.items.filter(i=>i.type!=='bin').sort((a,b)=>b.y-a.y||a.x-b.x);
-  $('sheet').innerHTML=`<h1>Ella's Closet: ${esc(layoutName())}</h1><p>${fr(S.W)} wide, ${fr(S.H)} tall, ${fr(S.D)} deep</p>
+  $('sheet').innerHTML=`<h1>${esc(closetOf())}: ${esc(layoutName())}</h1><p>${fr(S.W)} wide, ${fr(S.H)} tall, ${fr(S.D)} deep</p>
   <div class="cols"><img src="${img}" alt="Front view"><div><h2>Where Each Piece Goes</h2><table><tr><th>Piece</th><th>From floor</th><th>From left</th><th>Width</th></tr>${at.map(i=>`<tr><td>${TYPES[i.type].name}</td><td>${fr(i.y)}</td><td>${fr(i.x)}</td><td>${fr(i.w)}</td></tr>`).join('')}</table></div></div>
   <h2>Shopping List And Cost Estimate</h2><table><tr><th>Qty</th><th>Item</th><th>Price each</th><th>Cost</th></tr>${v.buy.map(([k,q])=>{const p=priceOf(k);return `<tr><td>${q}</td><td>${k}</td><td>$<input data-price="${esc(p.key)}" type="number" min="0" step="0.5" value="${p.each}"></td><td>${money(q*p.each)}</td></tr>`}).join('')}<tr><th></th><th>Total</th><th></th><th>${money(totalCost(v.buy))}</th></tr></table>
   <h2>Cut Diagram</h2>${v.plans.map(diagram).join('')||'<p>Nothing to cut.</p>'}
@@ -773,13 +776,13 @@ $('dclose').onclick=()=>{$('details').hidden=true};
 $('print').onclick=()=>window.print();
 $('copy').onclick=async e=>{try{await navigator.clipboard.writeText(text);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy list',1500)}catch{e.target.textContent='Copy blocked here'}};
 $('sheetfile').onclick=()=>{const c=$('sheet').cloneNode(true);c.querySelectorAll('input').forEach(i=>i.replaceWith(i.getAttribute('value')));
-  saveFile('Ella closet build sheet.html',`<!doctype html><meta charset="utf-8"><title>Ella's Closet build sheet</title><style>body{font:14px system-ui,sans-serif;margin:20px;color:#222}${$('sheetcss').textContent.replace(/#sheet /g,'')}</style>${c.innerHTML}`,'text/html')};
-$('send').onclick=async()=>{const name=layoutName(),ok=await saveFile(`Ella closet ${tidy(name)}.json`,JSON.stringify({app:'ella-closet',name,state:JSON.parse(JSON.stringify(S))}),'application/json');
+  saveFile(`${tidy(S.who??'Ella')||'My'} closet build sheet.html`,`<!doctype html><meta charset="utf-8"><title>${esc(closetOf())} build sheet</title><style>body{font:14px system-ui,sans-serif;margin:20px;color:#222}${$('sheetcss').textContent.replace(/#sheet /g,'')}</style>${c.innerHTML}`,'text/html')};
+$('send').onclick=async()=>{const name=layoutName(),ok=await saveFile(`${tidy(S.who??'Ella')||'My'} closet ${tidy(name)}.json`,JSON.stringify({app:'ella-closet',name,state:JSON.parse(JSON.stringify(S))}),'application/json');
   $('filemsg').textContent=ok?'':'The file was not saved.'};
 // only known pieces and plain numbers are read from a file
 function cleanState(o){
   if(!o||!Array.isArray(o.items))throw 0;const num=(v,d)=>Number.isFinite(+v)?+v:d;
-  const out={v:2,door:Object.hasOwn(DOORS,o.door)?o.door:'curtain',open:!!o.open};
+  const out={v:2,door:Object.hasOwn(DOORS,o.door)?o.door:'curtain',open:!!o.open,who:tidy(o.who??'Ella')};
   for(const k of ['next','W','H','D','ow','oh','sh','sd','len'])out[k]=Math.max(0,Math.min(k==='next'?1e6:240,num(o[k],S[k])));
   out.items=o.items.slice(0,150).filter(i=>i&&Object.hasOwn(TYPES,i.type)).map(i=>{const q={type:i.type};
     for(const k of ['id','x','y','z','w','h','d','n','cols','rows','count','slot','on'])if(k in i)q[k]=Math.max(0,Math.min(1e6,num(i[k],0)));
