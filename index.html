@@ -273,7 +273,7 @@ function warnings(){
     for(let j=i+1;j<a.length;j++){const q=a[j];if(p.type!=='rod'&&q.type!=='rod'&&xo(p,q)&&p.y<q.y+q.h-.05&&q.y<p.y+p.h-.05)out.push(`${TYPES[p.type].name} and ${TYPES[q.type].name} overlap.`)}
     if(p.type==='rod'){
       const low=p.y+.65-L;
-      if(low<0)out.push(`Clothes on the rod at ${fr(p.y)} would touch the floor.`);
+      if(low<S.sh)out.push(`Clothes on the rod at ${fr(p.y)} would reach the step or floor.`);
       for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&q.d>p.d-6){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);break}
     }
   }
