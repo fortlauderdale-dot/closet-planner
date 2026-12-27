@@ -180,7 +180,7 @@ body.phone #cpick button{min-width:0}
 <div class="card"><button id="starter" style="width:100%">Starter layout</button>
 <div class="g2" style="margin-top:5px"><button id="doormore" aria-expanded="false">Door covering</button><button id="more" aria-expanded="false">Build your own</button></div>
 <div id="doorbox" hidden><div class="fit" id="doorb" style="margin-top:5px"></div></div>
-<div id="sizes" hidden><label style="margin-top:6px">Whose closet<input id="who" maxlength="20" autocomplete="off" placeholder="My"></label><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div><button id="build" class="main" style="width:100%;margin-top:6px">Build my closet</button></div></div>
+<div id="sizes" hidden><label style="margin-top:6px">Whose closet<input id="who" maxlength="20" autocomplete="off" placeholder="My"></label><div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div><button id="build" class="main" style="width:100%;margin-top:6px">Build my closet</button><button id="backella" style="width:100%;margin-top:5px">Back to Ella's</button></div></div>
 </div>
 <div class="card"><button id="bdetails" class="main" style="width:100%">Build details</button><div class="g2" style="margin-top:5px"><button id="send">Save layout file</button><button id="openf">Open layout file</button></div><input type="file" id="pickfile" accept=".json,application/json" hidden><div class="mute" id="filemsg"></div></div>
 </div>
@@ -218,10 +218,11 @@ function starter(){
   S.len=AGES[0][0];
 }
 function valid(s){return s&&s.v===2&&Array.isArray(s.items)&&s.W>0}
-try{const s=window.claude?.hot?.data?.v===2?window.claude.hot.data:JSON.parse(localStorage.getItem(KEY));if(valid(s)){S=s;if(!window.claude?.hot?.data){const last=JSON.stringify(S);starter();if(JSON.stringify(S.items.map(({id,len,...i})=>i))!==JSON.stringify(JSON.parse(last).items.map(({id,len,...i})=>i)))undo.push(last);else S=JSON.parse(last)}}else starter()}catch{starter()}
+try{const s=window.claude?.hot?.data?.v===2?window.claude.hot.data:JSON.parse(localStorage.getItem(KEY));if(valid(s)){S=s;if(!window.claude?.hot?.data){const last=JSON.stringify(S);starter();if(JSON.stringify(S.items.map(({id,len,...i})=>i))!==JSON.stringify(JSON.parse(last).items.map(({id,len,...i})=>i))){undo.push(last);if((S.who??'Ella')==='Ella')localStorage.setItem('closet-ella',last)}else S=JSON.parse(last)}}else starter()}catch{starter()}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?.(d=>{if(valid(d)){S=d;sel=null;render()}});
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let opened=null,dirty=false;
+const save=()=>{try{const j=JSON.stringify(S);localStorage.setItem(KEY,j);if(opened!==null&&j!==opened)dirty=true;if(dirty&&(S.who??'Ella')==='Ella')localStorage.setItem('closet-ella',j)}catch{}};
 const mark=()=>{undo.push(JSON.stringify(S));if(undo.length>60)undo.shift()};
 
 const legged=it=>['panel','drawers','tower'].includes(it.type)&&S.sh>0&&Math.abs(it.y-S.sh)<.1&&it.d>S.sd;
@@ -736,8 +737,9 @@ function render(){
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
 }
 const SIZES=[['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]];
-function fillBuild(){$('who').value=S.who&&S.who!=='Ella'&&S.who!=='My'?S.who:'';for(const [i,k] of SIZES)$(i).value=S[k]}
-$('build').onclick=()=>{mark();for(const [i,k,lo,hi] of SIZES){const v=parseFloat($(i).value);if(isFinite(v))S[k]=Math.max(lo,Math.min(hi,v))}S.ow=Math.min(S.ow,S.W);S.who=tidy($('who').value)||'My';S.open=false;sel=null;starter();save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
+function fillBuild(){$('backella').hidden=(S.who??'Ella')==='Ella';$('who').value=S.who&&S.who!=='Ella'&&S.who!=='My'?S.who:'';for(const [i,k] of SIZES)$(i).value=S[k]}
+$('backella').onclick=()=>{mark();let e;try{e=JSON.parse(localStorage.getItem('closet-ella'))}catch{}if(valid(e))S=e;else{Object.assign(S,{who:'Ella',W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,open:false});starter()}sel=null;save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
+$('build').onclick=()=>{mark();for(const [i,k,lo,hi] of SIZES){let v=parseFloat($(i).value);if(!isFinite(v)&&lo===0)v=0;if(isFinite(v))S[k]=Math.max(lo,Math.min(hi,v))}if(!S.sh||!S.sd)S.sh=S.sd=0;S.ow=Math.min(S.ow,S.W);S.who=tidy($('who').value)||'My';S.open=false;sel=null;starter();save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
 /* ---------- saved layouts, files, build details and compare ---------- */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tidy=t=>String(t||'').replace(/[<>&"'\\\/:*?|#]/g,'').trim().slice(0,30);
@@ -877,6 +879,7 @@ for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button
 $('doormore').onclick=e=>{const h=!$('doorbox').hidden;$('doorbox').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);render();if(!h)$('doorbox').scrollIntoView({block:'nearest'})};
 $('more').onclick=e=>{const h=!$('sizes').hidden;if(!h)fillBuild();$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
 render();
+opened=JSON.stringify(S);
 minis();
 /* ---------- phone layout ---------- */
 {const q=matchMedia('(pointer:coarse), (max-width:600px)'),side=$('side');
