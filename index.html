@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Closet Planner</title>
+<meta name="claude:search" content="A 3D closet planner. Add rods, shelves, drawers, cubby towers, dividers, shoe shelves, bins and hooks, drag them into place, and get a cut list and hardware list for building it.">
+<style>
+:root{--bg:#f6f3ef;--card:#fff;--ink:#24211e;--mute:#6d665f;--line:#ddd6cd;--acc:#8a4b63;--accink:#fff;--warn:#9a4a00}
+@media (prefers-color-scheme:dark){:root{--bg:#191715;--card:#24211e;--ink:#f0ebe5;--mute:#a89f95;--line:#3c3732;--acc:#d392ab;--accink:#1d1216;--warn:#f0aa60}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+h1{font-size:19px;margin:0}h2{font-size:15px;margin:0 0 8px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 11px;cursor:pointer}
+button.on,button.main{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px;width:100%;min-width:0}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:12px;padding:12px;max-width:1300px;margin:auto}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div id="left">
+<style>
+#left{position:sticky;top:0;align-self:start;background:var(--bg);z-index:2;padding-bottom:4px;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+#view{height:min(76vh,680px);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);touch-action:none}
+#view canvas{display:block}
+@media(max-width:820px){#view{height:44vh}}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+</style>
+<header><h1>Closet Planner</h1><button id="undo">Undo</button></header>
+<div id="view"></div>
+<div class="row"><button id="front">Front view</button><button id="angle">Angle view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="door" class="on">Door</button></div>
+</div>
+<div id="side">
+<style>
+#side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+label{display:block;font-size:12px;color:var(--mute)}
+.step{display:flex;gap:3px}.step button{padding:6px 10px}.step input{text-align:center}
+.warn{color:var(--warn);font-size:13px;margin:6px 0 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{border-bottom:1px solid var(--line);padding:5px 3px;text-align:left;vertical-align:top}
+.mute{color:var(--mute);font-size:13px}
+</style>
+<div class="card"><h2>Add To Closet</h2><div class="row" id="add" style="margin:0"></div></div>
+<div class="card" id="editor"></div>
+<div class="card"><h2>Closet Size (Inches)</h2>
+<div class="grid3"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div>
+<div class="row"><button id="starter">Starter layout</button><button id="clear">Empty closet</button></div>
+<label style="margin-top:8px">Door or covering<select id="dr"><option value="curtain">Curtain</option><option value="doors">Two swing doors</option><option value="bifold">Bifold door</option><option value="accordion">Accordion (current)</option><option value="none">Open, no door</option></select></label>
+<label style="margin-top:8px">Clothes size<select id="len"><option value="18">Baby</option><option value="28">Kid</option><option value="42">Adult shirts</option></select></label>
+</div>
+<div class="card"><h2>In This Closet</h2><div id="list" class="row" style="margin:0"></div><div id="warns"></div></div>
+<div class="card"><h2>Supply List</h2><div id="supply"></div><div class="row"><button class="main" id="copy">Copy list</button></div></div>
+</div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm';
+
+const $=i=>document.getElementById(i);
+const T=.75, KEY='closet-v2';
+const TYPES={
+ rod:{name:'Hanging Rod',w:24,h:1.3,d:12,y:40},
+ shelf:{name:'Shelf',w:24,h:T,d:14,y:60},
+ drawers:{name:'Drawers',w:24,h:30,d:18,y:0,n:3},
+ tower:{name:'Cubby Tower',w:18,h:72,d:14,y:0,n:4},
+ panel:{name:'Divider',w:T,h:72,d:14,y:0},
+ shoe:{name:'Shoe Shelf',w:24,h:3,d:14,y:4},
+ bin:{name:'Bin',w:12,h:10,d:12,y:0},
+ hooks:{name:'Hooks',w:18,h:3.5,d:3,y:48,n:3}
+};
+const make=(type,o={})=>({id:S.next++,type,x:0,...TYPES[type],...o});
+const snap=v=>Math.round(v*2)/2;
+let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:18,items:[]}, sel=null, undo=[], showC=true, showL=true, showF=true;
+
+function starter(){
+  const W=S.W, off=(W-S.ow)/2, y0=S.sh, mid=snap(W/2)-.25, rx=mid+T, top=Math.min(S.H-12,80);
+  S.items=[];
+  const add=(t,o)=>S.items.push(make(t,o));
+  add('panel',{x:mid,y:y0,h:top-y0,d:16});
+  add('rod',{x:0,w:mid,y:38}); add('rod',{x:0,w:mid,y:62});
+  add('drawers',{x:rx,w:Math.max(10,off+S.ow-rx),y:y0,h:28,d:18});
+  add('shelf',{x:rx,w:W-rx,y:50,d:16}); add('shelf',{x:rx,w:W-rx,y:65,d:16});
+  add('shelf',{x:0,w:W,y:top,d:14});
+}
+function valid(s){return s&&s.v===2&&Array.isArray(s.items)&&s.W>0}
+try{const s=window.claude?.hot?.data?.v===2?window.claude.hot.data:JSON.parse(localStorage.getItem(KEY));if(valid(s))S=s;else starter()}catch{starter()}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?.(d=>{if(valid(d)){S=d;sel=null;render()}});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const mark=()=>{undo.push(JSON.stringify(S));if(undo.length>60)undo.shift()};
+
+const legged=it=>['panel','drawers','tower'].includes(it.type)&&S.sh>0&&Math.abs(it.y-S.sh)<.1&&it.d>S.sd;
+
+/* ---------- 3D ---------- */
+const view=$('view');
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2)); view.appendChild(R.domElement);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(35,1,1,2000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a6a,2.1));
+const sun=new THREE.DirectionalLight(0xffffff,1.1); sun.position.set(40,120,120); scene.add(sun);
+let world=new THREE.Group(); scene.add(world);
+let yaw=.38,pitch=.14,zoom=1;
+
+const mat=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o});
+const WOOD=0xd9b98c, WOOD2=0xc9a474, SEL=0xd36b91;
+function box(g,w,h,d,x,y,z,color,edges=true,o){
+  const geo=new THREE.BoxGeometry(w,h,d), m=new THREE.Mesh(geo,mat(color,o));
+  m.position.set(x+w/2,y+h/2,z+d/2); g.add(m);
+  if(edges){const l=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x6b5139,transparent:true,opacity:.55}));l.position.copy(m.position);g.add(l)}
+  return m;
+}
+function label(text,x,y,z){
+  const c=document.createElement('canvas'),k=c.getContext('2d');
+  k.font='600 40px system-ui'; c.width=k.measureText(text).width+28; c.height=56;
+  k.font='600 40px system-ui'; k.fillStyle='rgba(36,33,30,.85)'; k.fillRect(0,0,c.width,56);
+  k.fillStyle='#fff'; k.textBaseline='middle'; k.fillText(text,14,30);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));
+  s.scale.set(c.width/c.height*3.6,3.6,1); s.position.set(x,y,z); s.renderOrder=9; world.add(s);
+}
+const fr=v=>{const n=Math.round(v*16)/16,w=Math.floor(n);let f=Math.round((n-w)*16),d=16;while(f&&f%2==0){f/=2;d/=2}return (f?(w?w+' ':'')+f+'/'+d:''+w)+'"'};
+
+function drawItem(it){
+  const g=new THREE.Group(); g.userData.id=it.id; world.add(g);
+  const {x,y,w,h,d}=it, on=it.id===sel, c=on?SEL:WOOD, c2=on?SEL:WOOD2;
+  if(it.type==='shelf'){box(g,w,T,d,x,y,0,c);if(it.w<S.W)box(g,w,1.5,T,x,y-1.5,0,c2)}
+  if(it.type==='panel')box(g,T,h,d,x,y,0,c);
+  if(legged(it))for(const lx of it.type==='panel'?[x]:[x,x+w-T])box(g,T,y,d-S.sd,lx,0,S.sd,c);
+  if(it.type==='rod'){
+    const r=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,w,16),mat(on?SEL:0xb9bec4));
+    r.rotation.z=Math.PI/2; r.position.set(x+w/2,y,d); g.add(r);
+    box(g,.4,2.4,2.4,x,y-1.2,d-1.2,c2);box(g,.4,2.4,2.4,x+w-.4,y-1.2,d-1.2,c2);
+    box(g,w,3,9,x,y-1.5,d-4.5,0,false,{transparent:true,opacity:0,depthWrite:false});
+    if(showC){const cols=[0xf2a7bb,0xfff1d6,0xa9cfc0,0xc6b4e3,0xf6c99f,0xaac7e8];
+      const L=+S.len, cw=Math.min(L*.6,S.D-2);
+      for(let i=0,px=x+2;px<x+w-2;px+=2.6,i++){
+        box(g,.7,L-3,cw,px,y-L,d-cw/2,cols[i%6],false);
+        box(g,.25,2,.25,px+.2,y-2.6,d,0x999999,false);
+      }}
+  }
+  if(it.type==='drawers'){
+    box(g,T,h,d,x,y,0,c);box(g,T,h,d,x+w-T,y,0,c);box(g,w-2*T,T,d,x+T,y+h-T,0,c);box(g,w-2*T,T,d,x+T,y,0,c);box(g,w-2*T,h,.25,x+T,y,0,c2,false);
+    const fh=h/it.n;
+    for(let i=0;i<it.n;i++){box(g,w-.25,fh-.25,T,x+.125,y+i*fh+.125,d,on?SEL:0xf4efe8);
+      box(g,Math.min(5,w/3),.6,.8,x+w/2-Math.min(5,w/3)/2,y+i*fh+fh/2,d+T,0x8c8379,false)}
+  }
+  if(it.type==='tower'){
+    box(g,T,h,d,x,y,0,c);box(g,T,h,d,x+w-T,y,0,c);box(g,w-2*T,h,.25,x+T,y,0,c2,false);
+    for(let i=0;i<=it.n;i++)box(g,w-2*T,T,d,x+T,y+i*(h-T)/it.n,0,c);
+  }
+  if(it.type==='shoe'){
+    const s=new THREE.Group(); box(s,w,T,d,-w/2,-T/2,-d/2,c); box(s,w,1.25,.5,-w/2,T/2,d/2-.5,c2);
+    s.rotation.x=.22; s.position.set(x+w/2,y+d*.11+T,d/2); g.add(s);
+  }
+  if(it.type==='bin'){box(g,w,h,d,x,y,0,on?SEL:0xb7c4b4);box(g,w/3,1.2,.2,x+w/3,y+h-3,d,0x5f6b5d,false)}
+  if(it.type==='hooks'){box(g,w,h,T,x,y,0,c);for(let i=0;i<it.n;i++){const px=x+w*(i+.5)/it.n;box(g,.6,.6,2.5,px-.3,y+1,T,0x55504a,false);box(g,.6,1.6,.6,px-.3,y+1,T+2.2,0x55504a,false)}}
+  if(showL&&on)label(`${TYPES[it.type].name}  ${fr(it.type==='panel'?h:w)}${it.type==='panel'?' tall':' wide'}, ${fr(y)} up`,x+w/2,y+(it.type==='rod'?4:h+4),d+2);
+}
+function dispose(o){o.traverse(n=>{n.geometry?.dispose();if(n.material){n.material.map?.dispose();n.material.dispose()}})}
+function draw(){
+  dispose(world); scene.remove(world); world=new THREE.Group(); scene.add(world);
+  const {W,H,D}=S, room=new THREE.Group(); world.add(room);
+  box(room,W+2,1,D,-1,-1,0,0xa88a6a);
+  box(room,W,H,1,0,0,-1,0xede8e2);
+  box(room,1,H,D,-1,0,0,0xe2dbd3);box(room,1,H,D,W,0,0,0xe2dbd3);
+  if(S.sh>0&&S.sd>0)box(room,W,S.sh,S.sd,0,0,0,0xcfc4b8);
+  S.items.forEach(drawItem);
+  if(showF){const off=(W-S.ow)/2,o={transparent:true,opacity:.22,depthWrite:false},f=new THREE.Group();world.add(f);
+    box(f,off,H,.5,0,0,D,0x8d8278,true,o);box(f,off,H,.5,W-off,0,D,0x8d8278,true,o);box(f,S.ow,H-S.oh,.5,off,S.oh,D,0x8d8278,true,o);
+    const dk=S.door,DC=0xf7f4ef,h=S.oh-.5;
+    if(dk==='curtain'){box(f,S.ow+6,.7,.7,off-3,S.oh+1,D+1.2,0x8c8379);
+      for(const sx of [off-2,off+S.ow-4])for(let i=0;i<5;i++)box(f,1.3,S.oh,.6,sx+i*1.2,.5,D+(i%2?1.9:1),0xe7b9c6,false)}
+    if(dk==='accordion'||dk==='bifold'){const n=dk==='bifold'?2:8,pw=S.ow/n,ang=dk==='bifold'?1.45:1.3;let px=off,pz=D;
+      for(let i=0;i<n;i++){const a=(i%2?1:-1)*ang,dx=Math.cos(a)*pw,dz=-Math.sin(a)*pw,q=new THREE.Group();box(q,pw,h,dk==='bifold'?1:.4,0,0,0,DC);q.position.set(px,.5,pz);q.rotation.y=a;f.add(q);px+=dx;pz+=dz}}
+    if(dk==='doors')for(const [hx,a] of [[off,-1.75],[off+S.ow,Math.PI+1.75]]){const q=new THREE.Group();box(q,S.ow/2,h,1,0,0,-.5,DC);box(q,.7,3,2.4,S.ow/2-2.5,36,-1.2,0x8c8379,false);q.position.set(hx,.5,D+.5);q.rotation.y=a;f.add(q)}
+    f.traverse(n=>n.raycast=()=>{})}
+  if(showL){if(showF)label(fr(S.ow)+' opening',W/2,S.oh,D+1);label(fr(W)+' wide',W/2,H+4,0);label(fr(H)+' tall',-7,H/2,D);label(fr(D)+' deep',W+2,-4,D/2)}
+  frame();
+}
+function frame(){
+  const w=view.clientWidth,h=view.clientHeight; R.setSize(w,h); cam.aspect=w/h; cam.updateProjectionMatrix();
+  const tan=Math.tan(cam.fov*Math.PI/360);
+  const dist=(Math.max((S.H+14)/2/tan,(S.W+22)/2/tan/cam.aspect)+S.D)*zoom;
+  const t=new THREE.Vector3(S.W/2,S.H/2,S.D/2);
+  cam.position.set(t.x+dist*Math.sin(yaw)*Math.cos(pitch),t.y+dist*Math.sin(pitch),t.z+dist*Math.cos(yaw)*Math.cos(pitch));
+  cam.lookAt(t); R.render(scene,cam);
+}
+new ResizeObserver(frame).observe(view);
+
+/* ---------- touch and mouse ---------- */
+const ray=new THREE.Raycaster(), pts=new Map(); let drag=null, pinch=0;
+function cast(e){const r=R.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam)}
+function hit(e){cast(e);for(const h of ray.intersectObjects(world.children,true)){if(!h.object.isMesh)continue;let o=h.object;while(o&&!o.userData.id)o=o.parent;if(o)return {id:o.userData.id,p:h.point}}return null}
+const clamp=it=>{it.w=Math.max(it.type==='panel'?T:4,Math.min(it.w,S.W));it.d=Math.min(it.d,S.D);it.h=Math.min(it.h,S.H);it.x=Math.max(0,Math.min(it.x,S.W-it.w));it.y=Math.max(S.sh,Math.min(it.y,S.H-(it.type==='rod'?1:it.h)))};
+const cur=()=>S.items.find(i=>i.id===sel);
+view.addEventListener('pointerdown',e=>{
+  view.setPointerCapture(e.pointerId); pts.set(e.pointerId,e);
+  if(pts.size===2){drag=null;const [a,b]=[...pts.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);return}
+  const h=hit(e);
+  if(h){sel=h.id;const it=cur(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-h.p.z);drag={plane,px:h.p.x,py:h.p.y,x:it.x,y:it.y,moved:false,sx:e.clientX,sy:e.clientY};render()}
+  else drag={orbit:true,sx:e.clientX,sy:e.clientY,moved:false};
+});
+view.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId))return; pts.set(e.pointerId,e);
+  if(pts.size===2){const [a,b]=[...pts.values()],n=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch&&n){zoom=Math.max(.45,Math.min(2,zoom*pinch/n));pinch=n;frame()}return}
+  if(!drag)return;
+  if(drag.orbit){yaw=Math.max(-1.2,Math.min(1.2,yaw-(e.clientX-drag.sx)*.006));pitch=Math.max(-.2,Math.min(1,pitch+(e.clientY-drag.sy)*.005));if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>1)drag.moved=true;drag.sx=e.clientX;drag.sy=e.clientY;frame();return}
+  if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;
+  const it=cur(),p=new THREE.Vector3();cast(e);if(!it||!ray.ray.intersectPlane(drag.plane,p))return;
+  if(!drag.moved){mark();drag.moved=true}
+  it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);clamp(it);draw();
+});
+const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&sel){sel=null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}drag=null;pinch=0};
+view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
+view.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.45,Math.min(2,zoom*(1+e.deltaY*.001)));frame()},{passive:false});
+
+/* ---------- panels ---------- */
+for(const [k,t] of Object.entries(TYPES)){
+  const b=document.createElement('button');b.textContent='+ '+t.name;
+  b.onclick=()=>{mark();const it=make(k);it.x=snap((S.W-it.w)/2);if(k==='panel'){it.h=Math.min(72,S.H)}clamp(it);S.items.push(it);sel=it.id;save();render()};
+  $('add').appendChild(b);
+}
+function editor(){
+  const it=cur(),el=$('editor');
+  if(!it){el.innerHTML='<h2>Edit</h2><div class="mute">Tap a piece to edit it, then drag it to move it.</div>';return}
+  const f=[];
+  if(it.type!=='panel')f.push(['w','Width',1]);
+  f.push(['x','From left wall',1],['y','From floor',1]);
+  if(['panel','drawers','tower','bin'].includes(it.type))f.push(['h','Height',1]);
+  f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);
+  if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
+  el.innerHTML=`<h2>${TYPES[it.type].name}</h2><div class="grid2">${f.map(([k,l])=>`<label>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div><div class="row"><button id="fill">Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  const set=(k,v)=>{if(!isFinite(v))return;mark();it[k]=k==='n'?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);save();render()};
+  el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
+  el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
+  $('del').onclick=()=>{mark();S.items=S.items.filter(i=>i!==it);sel=null;save();render()};
+  $('dup').onclick=()=>{mark();const c={...it,id:S.next++};if(c.y+c.h+12<=S.H)c.y+=12;else c.x+=c.w;clamp(c);S.items.push(c);sel=c.id;save();render()};
+  $('fill').onclick=()=>{ // stretch between the nearest pieces or walls at this height
+    if(it.type==='panel')return;mark();
+    const mid=it.x+it.w/2,y0=it.y,y1=it.y+Math.max(it.h,1);let l=0,r=S.W;
+    for(const o of S.items){if(o===it||o.y>=y1||o.y+o.h<=y0)continue;const e=o.x+o.w;if(e<=mid)l=Math.max(l,e);else if(o.x>=mid)r=Math.min(r,o.x)}
+    it.x=l;it.w=r-l;clamp(it);save();render()};
+}
+function warnings(){
+  const out=[],L=+S.len,a=S.items;
+  const xo=(p,q)=>p.x<q.x+q.w-.05&&q.x<p.x+p.w-.05;
+  for(let i=0;i<a.length;i++){const p=a[i];
+    for(let j=i+1;j<a.length;j++){const q=a[j];if(p.type!=='rod'&&q.type!=='rod'&&xo(p,q)&&p.y<q.y+q.h-.05&&q.y<p.y+p.h-.05)out.push(`${TYPES[p.type].name} and ${TYPES[q.type].name} overlap.`)}
+    if(p.type==='rod'){
+      const low=p.y-L;
+      if(low<0)out.push(`Clothes on the rod at ${fr(p.y)} would touch the floor.`);
+      for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&q.d>p.d-6){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);break}
+    }
+  }
+  const off=(S.W-S.ow)/2;
+  for(const p of a)if(p.type==='drawers'&&(p.x<off-.05||p.x+p.w>off+S.ow+.05))out.push('Drawers would hit the door frame when opened.');
+  return [...new Set(out)];
+}
+function supply(){
+  const cut=new Map(),buy=new Map();let a34=0,a12=0,a14=0;
+  const C=(name,t,l,w,q=1)=>{const k=[name,t,fr(l),fr(w)].join('|');cut.set(k,(cut.get(k)||0)+q);if(t==='3/4"')a34+=l*w*q;if(t==='1/2"')a12+=l*w*q;if(t==='1/4"')a14+=l*w*q};
+  const B=(k,q=1)=>buy.set(k,(buy.get(k)||0)+q);
+  const notch=`, notch ${fr(S.sh)} high x ${fr(S.sd)} deep for step`;
+  for(const it of S.items){const {w,h,d}=it,leg=legged(it),sideH=leg?h+it.y:h,n=leg?notch:'';
+    if(it.type==='shelf'){C('Shelf','3/4"',w,d);C('Back cleat','3/4"',w,1.5);B('Shelf side cleats or brackets',2);if(w>32)B('Center shelf bracket (long shelf)',Math.ceil(w/32)-1)}
+    if(it.type==='panel')C('Divider'+n,'3/4"',sideH,d);
+    if(it.type==='rod'){B(`Closet rod, ${fr(w-.25)}`);B('Rod end flanges',2);if(w>40)B('Center rod support')}
+    if(it.type==='shoe'){C('Shoe shelf','3/4"',w,d);C('Shoe lip','3/4"',w,1.25);B('Shoe shelf supports',2)}
+    if(it.type==='tower'){C('Tower side'+n,'3/4"',sideH,d,2);C('Tower shelf','3/4"',w-1.5,d,it.n+1);C('Tower back','1/4"',h,w)}
+    if(it.type==='drawers'){
+      const fh=h/it.n,sl=Math.max(10,Math.floor((d-1)/2)*2),bh=Math.max(3,fh-2);
+      C('Cabinet side'+n,'3/4"',sideH,d,2);C('Cabinet top and bottom','3/4"',w-1.5,d,2);C('Cabinet back','1/4"',h,w);
+      C('Drawer front','3/4"',w-.25,fh-.25,it.n);C('Drawer box side','1/2"',sl,bh,2*it.n);C('Drawer box front and back','1/2"',w-3.5,bh,2*it.n);C('Drawer bottom','1/4"',w-2.5,sl,it.n);
+      B(`${sl}" side mount drawer slides (pair)`,it.n);B('Drawer pulls',it.n)}
+    if(it.type==='bin')B(`Fabric bin, ${fr(w)} x ${fr(d)} x ${fr(h)}`);
+    if(it.type==='hooks'){C('Hook board','3/4"',w,3.5);B('Coat hooks',it.n)}
+  }
+  if(S.items.some(i=>i.type!=='bin')){B('1 1/4" wood screws (1 box)');B('2 1/2" screws for wall studs (1 box)')}
+  if(S.items.some(i=>i.type==='drawers'||i.type==='tower'))B('Anti-tip wall anchor for each cabinet or tower',S.items.filter(i=>i.type==='drawers'||i.type==='tower').length);
+  const sheets=(a,t)=>a?B(`${t} plywood, 4 x 8 sheet (estimate)`,Math.ceil(a*1.2/4608)):0;
+  sheets(a34,'3/4"');sheets(a12,'1/2"');sheets(a14,'1/4"');
+  return {cut:[...cut].map(([k,q])=>[q,...k.split('|')]),buy:[...buy]};
+}
+let text='';
+function render(){
+  S.items.forEach(clamp);draw();editor();
+  $('list').innerHTML='';
+  for(const it of [...S.items].sort((a,b)=>a.x-b.x||b.y-a.y)){const b=document.createElement('button');b.textContent=`${TYPES[it.type].name} ${fr(it.y)} up`;if(it.id===sel)b.className='on';b.onclick=()=>{sel=it.id;render()};$('list').appendChild(b)}
+  $('warns').innerHTML=warnings().map(w=>`<p class="warn">${w}</p>`).join('');
+  const s=supply();
+  $('supply').innerHTML=s.buy.length?`<table><tr><th>Qty</th><th>Buy</th></tr>${s.buy.map(([k,q])=>`<tr><td>${q}</td><td>${k}</td></tr>`).join('')}</table>`+(s.cut.length?`<table style="margin-top:10px"><tr><th>Qty</th><th>Cut</th><th>Stock</th><th>Size</th></tr>${s.cut.map(([q,n,t,l,w])=>`<tr><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`:''):'<div class="mute">Add a piece to start the list.</div>';
+  text=`Closet Planner (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
+  for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd'],['len','len'],['dr','door']])$(i).value=S[k];
+}
+for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24],['len','len',18,42]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);save()}render()};
+$('starter').onclick=()=>{mark();sel=null;starter();save();render()};
+$('clear').onclick=()=>{mark();sel=null;S.items=[];save();render()};
+$('undo').onclick=()=>{if(undo.length){S=JSON.parse(undo.pop());sel=null;save();render()}};
+$('front').onclick=()=>{yaw=0;pitch=0;zoom=1;frame()};
+$('angle').onclick=()=>{yaw=.55;pitch=.25;zoom=1;frame()};
+$('clothes').onclick=e=>{showC=!showC;e.target.classList.toggle('on',showC);draw()};
+$('dims').onclick=e=>{showL=!showL;e.target.classList.toggle('on',showL);draw()};
+$('door').onclick=e=>{showF=!showF;e.target.classList.toggle('on',showF);draw()};
+$('dr').onchange=e=>{mark();S.door=e.target.value;save();render()};
+$('copy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy list',1500)};
+render();
+</script>
+</body>
+</html>
