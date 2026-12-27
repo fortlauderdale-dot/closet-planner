@@ -15,8 +15,10 @@ button,input,select{font:inherit;color:inherit}
 button{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 11px;cursor:pointer}
 button.on,button.main{background:var(--acc);border-color:var(--acc);color:var(--accink)}
 input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px;width:100%;min-width:0}
-.wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;max-width:1600px;margin:auto}
-@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}}
+.wrap{display:grid;grid-template-columns:var(--lw,minmax(0,1fr)) 10px minmax(0,1fr);gap:4px;padding:12px;max-width:1600px;margin:auto}
+#split{cursor:col-resize;touch-action:none;position:relative}
+#split::after{content:'';position:absolute;left:3px;top:calc(50% - 30px);width:4px;height:60px;border-radius:2px;background:var(--mute);opacity:.6}
+@media(max-width:820px){#split{display:none}.wrap{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}}
 </style>
 </head>
 <body>
@@ -25,15 +27,25 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
 <style>
 #left{position:sticky;top:0;align-self:start;background:var(--bg);z-index:2;padding-bottom:4px;min-width:0}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
-#view{height:60vh;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);touch-action:none}
+#stage{display:flex;height:60vh;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+#view{flex:1;min-width:0;min-height:0;overflow:hidden;touch-action:none}
+#insp{width:min(250px,54%);flex:none;overflow-y:auto;padding:8px;border-right:2px solid var(--acc);font-size:13px}
+#stage.narrow{flex-direction:column-reverse}
+#stage.narrow #insp{width:auto;max-height:55%;border-right:0;border-top:2px solid var(--acc)}
+.ih{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px}
+#insp button{padding:6px 4px;font-size:13px;border-radius:8px}
+#insp input{padding:5px 2px;font-size:14px}
+#insp .g3,#insp .g4,#insp .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
+#insp .step button{padding:5px 0;width:28px;flex:none}
 #view canvas{display:block}
-@media(max-width:820px){#view{height:44vh}}
+@media(max-width:820px){#stage{height:56vh}}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
 <header><h1>Ella's Closet Planner <small style="font-size:12px;font-weight:400;color:var(--mute)">by Drew</small></h1><button id="undo">Undo</button></header>
-<div id="view"></div>
-<div class="row"><button id="front">Front view</button><button id="angle">Angle view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button></div>
+<div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"></div></div>
+<div class="row"><button id="front">Front view</button><button id="angle">Angle view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
 </div>
+<div id="split" role="separator" aria-orientation="vertical" title="Drag to resize. Double-click to reset." tabindex="0"></div>
 <div id="side">
 <style>
 #side{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px}
@@ -60,14 +72,14 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 @media(min-width:821px){
 .wrap{height:100vh;grid-template-rows:minmax(0,1fr)}
 #left{display:flex;flex-direction:column;position:static;min-height:0;align-self:stretch}
-#view{flex:1;height:auto;min-height:0}
+#stage{flex:1;height:auto;min-height:0}
 #side{min-height:0;overflow-y:auto}}
 </style>
 <div class="tabs"><button id="t1" class="on">Design</button><button id="t2">Supply List</button></div>
 <div id="p1" style="display:contents">
 <div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
-<div class="card"><select id="pick" aria-label="Pick a piece"></select><div id="editor"></div><div id="warns"></div></div>
+<div class="card"><select id="pick" aria-label="Pick a piece"></select><div class="mute">Click a piece to see its options next to the closet.</div><div id="warns"></div></div>
 <div class="card"><h2>See-Through Walls</h2><div class="g4" id="wallb"></div><button id="nofront" style="width:100%;margin-top:5px">Remove front wall</button></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
 <button id="doormore" aria-expanded="false" style="width:100%;margin-top:5px">Door covering</button>
@@ -224,10 +236,22 @@ function frame(){
   const tan=Math.tan(cam.fov*Math.PI/360);
   const dist=(Math.max((S.H+14)/2/tan,(S.W+22)/2/tan/cam.aspect)+S.D)*zoom;
   const t=new THREE.Vector3(S.W/2,S.H/2,S.D/2);
+  const sp=S.items.find(i=>i.id===sel);if(sp&&zoom<1)t.lerp(new THREE.Vector3(sp.x+sp.w/2,sp.y+(sp.h||0)/2,S.D/2),Math.min(1,(1-zoom)*1.6));
   cam.position.set(t.x+dist*Math.sin(yaw)*Math.cos(pitch),t.y+dist*Math.sin(pitch),t.z+dist*Math.cos(yaw)*Math.cos(pitch));
   cam.lookAt(t); R.render(scene,cam);
 }
 new ResizeObserver(frame).observe(view);
+new ResizeObserver(()=>{$('stage').classList.toggle('narrow',$('stage').clientWidth<370)}).observe($('stage'));
+const wrap=document.querySelector('.wrap'),split=$('split');
+const setW=px=>{if(px){wrap.style.setProperty('--lw',`min(${Math.max(400,Math.round(px))}px, calc(100% - 390px))`)}else wrap.style.removeProperty('--lw');try{localStorage.setItem('closet-split',px||'')}catch{}};
+try{const v=+localStorage.getItem('closet-split');if(v)setW(v)}catch{}
+split.onpointerdown=e=>{split.setPointerCapture(e.pointerId);split.onpointermove=m=>setW(m.clientX-$('left').getBoundingClientRect().left-7)};
+split.onpointerup=split.onpointercancel=()=>{split.onpointermove=null};
+split.ondblclick=()=>setW(0);
+split.onkeydown=e=>{const d={ArrowLeft:-40,ArrowRight:40}[e.key];if(d){e.preventDefault();setW($('left').clientWidth+d)}};
+$('zin').onclick=()=>{zoom=Math.max(.35,zoom*.8);frame()};
+$('zout').onclick=()=>{zoom=Math.min(2,zoom*1.25);frame()};
+$('idone').onclick=()=>{sel=null;render()};
 
 /* ---------- touch and mouse ---------- */
 const ray=new THREE.Raycaster(), pts=new Map(); let drag=null, pinch=0;
@@ -295,7 +319,7 @@ view.addEventListener('pointerdown',e=>{
 });
 view.addEventListener('pointermove',e=>{
   if(!pts.has(e.pointerId))return; pts.set(e.pointerId,e);
-  if(pts.size===2){const [a,b]=[...pts.values()],n=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch&&n){zoom=Math.max(.45,Math.min(2,zoom*pinch/n));pinch=n;frame()}return}
+  if(pts.size===2){const [a,b]=[...pts.values()],n=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch&&n){zoom=Math.max(.35,Math.min(2,zoom*pinch/n));pinch=n;frame()}return}
   if(!drag)return;
   if(drag.orbit){yaw=Math.max(-1.2,Math.min(1.2,yaw-(e.clientX-drag.sx)*.006));pitch=Math.max(-.2,Math.min(1,pitch+(e.clientY-drag.sy)*.005));if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>1)drag.moved=true;drag.sx=e.clientX;drag.sy=e.clientY;frame();return}
   if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;
@@ -303,9 +327,9 @@ view.addEventListener('pointermove',e=>{
   if(!drag.moved){mark();drag.moved=true;delete it.on}
   it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else clamp(it);draw();
 });
-const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&sel){sel=null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}drag=null;pinch=0};
+const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&sel){sel=null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}drag=null;pinch=0;$('insp').hidden=!cur();frame()};
 view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
-view.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.45,Math.min(2,zoom*(1+e.deltaY*.001)));frame()},{passive:false});
+view.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.35,Math.min(2,zoom*(1+e.deltaY*.001)));frame()},{passive:false});
 
 /* ---------- panels ---------- */
 for(const [k,t] of Object.entries(TYPES)){
@@ -315,7 +339,9 @@ for(const [k,t] of Object.entries(TYPES)){
 }
 function editor(){
   const it=cur(),el=$('editor');
-  if(!it){el.innerHTML='<div class="mute">Tap a piece in the closet to edit or drag it.</div>';return}
+  if(!drag)$('insp').hidden=!it; // don't resize the view in the middle of a drag
+  if(!it){el.innerHTML='';return}
+  $('iname').textContent=TYPES[it.type].name;
   const f=[],org=it.type==='organizer';
   if(it.type!=='panel'&&!org)f.push(['w','Width',1]);
   f.push(['x','From left wall',1],['y','From floor',1]);
