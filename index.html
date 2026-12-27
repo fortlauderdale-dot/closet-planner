@@ -32,7 +32,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 </style>
 <header><h1>Closet Planner</h1><button id="undo">Undo</button></header>
 <div id="view"></div>
-<div class="row"><button id="front">Front view</button><button id="angle">Angle view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="door" class="on">Door</button></div>
+<div class="row"><button id="front">Front view</button><button id="angle">Angle view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button></div>
 </div>
 <div id="side">
 <style>
@@ -47,12 +47,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{border-bottom:1px solid var(--line);padding:5px 3px;text-align:left;vertical-align:top}
 .mute{color:var(--mute);font-size:13px}
 </style>
+<div class="card"><h2>Door Covering</h2><div class="row" id="doorb" style="margin:0"></div><div class="mute" id="doornote"></div><h2 style="margin-top:12px">See-Through Walls</h2><div class="row" id="wallb" style="margin:0"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="row" id="add" style="margin:0"></div></div>
 <div class="card" id="editor"></div>
 <div class="card"><h2>Closet Size (Inches)</h2>
 <div class="grid3"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div>
 <div class="row"><button id="starter">Starter layout</button><button id="clear">Empty closet</button></div>
-<label style="margin-top:8px">Door or covering<select id="dr"><option value="curtain">Curtain</option><option value="doors">Two swing doors</option><option value="bifold">Bifold door</option><option value="accordion">Accordion (current)</option><option value="none">Open, no door</option></select></label>
 <label style="margin-top:8px">Clothes size<select id="len"><option value="18">Baby</option><option value="28">Kid</option><option value="42">Adult shirts</option></select></label>
 </div>
 <div class="card"><h2>In This Closet</h2><div id="list" class="row" style="margin:0"></div><div id="warns"></div></div>
@@ -76,7 +76,8 @@ const TYPES={
 };
 const make=(type,o={})=>({id:S.next++,type,x:0,...TYPES[type],...o});
 const snap=v=>Math.round(v*2)/2;
-let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:18,items:[]}, sel=null, undo=[], showC=true, showL=true, showF=true;
+let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:18,items:[]}, sel=null, undo=[], showC=true, showL=true;
+const clearW=()=>S.clear||{front:true};
 
 function starter(){
   const W=S.W, off=(W-S.ow)/2, y0=S.sh, mid=snap(W/2)-.25, rx=mid+T, top=Math.min(S.H-12,S.oh-12);
@@ -167,11 +168,12 @@ function draw(){
   dispose(world); scene.remove(world); world=new THREE.Group(); scene.add(world);
   const {W,H,D}=S, room=new THREE.Group(); world.add(room);
   box(room,W+2,1,D,-1,-1,0,0xa88a6a);
-  box(room,W,H,1,0,0,-1,0xede8e2);
-  box(room,1,H,D,-1,0,0,0xe2dbd3);box(room,1,H,D,W,0,0,0xe2dbd3);
+  const see=k=>clearW()[k]?{transparent:true,opacity:.14,depthWrite:false}:undefined;
+  box(room,W,H,1,0,0,-1,0xede8e2,true,see('back'));
+  box(room,1,H,D,-1,0,0,0xe2dbd3,true,see('left'));box(room,1,H,D,W,0,0,0xe2dbd3,true,see('right'));
   if(S.sh>0&&S.sd>0)box(room,W,S.sh,S.sd,0,0,0,0xcfc4b8);
   S.items.forEach(drawItem);
-  if(showF){const off=(W-S.ow)/2,o={transparent:true,opacity:.22,depthWrite:false},f=new THREE.Group();world.add(f);
+  {const off=(W-S.ow)/2,o=see('front'),f=new THREE.Group();world.add(f);
     box(f,off,H,.5,0,0,D,0x8d8278,true,o);box(f,off,H,.5,W-off,0,D,0x8d8278,true,o);box(f,S.ow,H-S.oh,.5,off,S.oh,D,0x8d8278,true,o);
     const dk=S.door,DC=0xf7f4ef,h=S.oh-.5;
     if(dk==='curtain'){box(f,S.ow+6,.7,.7,off-3,S.oh+1,D+1.2,0x8c8379);
@@ -179,8 +181,10 @@ function draw(){
     if(dk==='accordion'||dk==='bifold'){const n=dk==='bifold'?2:8,pw=S.ow/n,ang=dk==='bifold'?1.45:1.3;let px=off,pz=D;
       for(let i=0;i<n;i++){const a=(i%2?1:-1)*ang,dx=Math.cos(a)*pw,dz=-Math.sin(a)*pw,q=new THREE.Group();box(q,pw,h,dk==='bifold'?1:.4,0,0,0,DC);q.position.set(px,.5,pz);q.rotation.y=a;f.add(q);px+=dx;pz+=dz}}
     if(dk==='doors')for(const [hx,a] of [[off,-1.75],[off+S.ow,Math.PI+1.75]]){const q=new THREE.Group();box(q,S.ow/2,h,1,0,0,-.5,DC);box(q,.7,3,2.4,S.ow/2-2.5,36,-1.2,0x8c8379,false);q.position.set(hx,.5,D+.5);q.rotation.y=a;f.add(q)}
+    if(dk==='sliding')for(let i=0;i<2;i++){const pw=S.ow/2+1;box(f,pw,h,.8,off+i*2,.5,D+.7+i,DC);box(f,.7,6,.3,off+i*2+pw-2.5,36,D+1.5+i,0x8c8379,false)}
+    if(dk==='barn'){const pw=S.ow+4,bx=off-pw+4;box(f,pw+S.ow+2,1.5,.6,bx,S.oh+3,D+1,0x3d3a37);box(f,pw,S.oh+1,1.2,bx,.5,D+1.8,0xb08d63);for(const y of [8,S.oh/2,S.oh-10])box(f,pw,4,.3,bx,y,D+3,0x9a7850,false);box(f,1,8,1,bx+pw-4,36,D+3.3,0x3d3a37,false)}
     f.traverse(n=>n.raycast=()=>{})}
-  if(showL){if(showF)label(fr(S.ow)+' opening',W/2,S.oh,D+1);label(fr(W)+' wide',W/2,H+4,0);label(fr(H)+' tall',-7,H/2,D);label(fr(D)+' deep',W+2,-4,D/2)}
+  if(showL){label(fr(S.ow)+' opening',W/2,S.oh,D+1);label(fr(W)+' wide',W/2,H+4,0);label(fr(H)+' tall',-7,H/2,D);label(fr(D)+' deep',W+2,-4,D/2)}
   frame();
 }
 function frame(){
@@ -296,7 +300,10 @@ function render(){
   const s=supply();
   $('supply').innerHTML=s.buy.length?`<table><tr><th>Qty</th><th>Buy</th></tr>${s.buy.map(([k,q])=>`<tr><td>${q}</td><td>${k}</td></tr>`).join('')}</table>`+(s.cut.length?`<table style="margin-top:10px"><tr><th>Qty</th><th>Cut</th><th>Stock</th><th>Size</th></tr>${s.cut.map(([q,n,t,l,w])=>`<tr><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`:''):'<div class="mute">Add a piece to start the list.</div>';
   text=`Closet Planner (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
-  for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd'],['len','len'],['dr','door']])$(i).value=S[k];
+  document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
+  document.querySelectorAll('[data-wall]').forEach(b=>b.classList.toggle('on',!!clearW()[b.dataset.wall]));
+  $('doornote').textContent=DOORS[S.door][1];
+  for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd'],['len','len']])$(i).value=S[k];
 }
 for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24],['len','len',18,42]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);save()}render()};
 $('starter').onclick=()=>{mark();sel=null;starter();save();render()};
@@ -306,8 +313,10 @@ $('front').onclick=()=>{yaw=0;pitch=0;zoom=1;frame()};
 $('angle').onclick=()=>{yaw=.55;pitch=.25;zoom=1;frame()};
 $('clothes').onclick=e=>{showC=!showC;e.target.classList.toggle('on',showC);draw()};
 $('dims').onclick=e=>{showL=!showL;e.target.classList.toggle('on',showL);draw()};
-$('door').onclick=e=>{showF=!showF;e.target.classList.toggle('on',showF);draw()};
-$('dr').onchange=e=>{mark();S.door=e.target.value;save();render()};
+const DOORS={curtain:['Curtain','Full opening and no swing room. Screw the rod brackets into the wall.'],doors:['Swing doors','Full opening. Each door needs about 18\" of room to swing.'],bifold:['Bifold','Folds to the left. Takes a few inches of the opening.'],accordion:['Accordion','What you have now. It stacks on the left side of the opening.'],sliding:['Sliding','Two panels on a track. Only half the closet is open at a time.'],barn:['Barn door','Slides along the outside wall. Needs about 40\" of clear wall beside the opening.'],none:['None','Open closet.']};
+const WALLS={left:'Left',right:'Right',back:'Back',front:'Front'};
+for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button');b.textContent=v[0];b.dataset.door=k;b.onclick=()=>{mark();S.door=k;save();render()};$('doorb').appendChild(b)}
+for(const [k,v] of Object.entries(WALLS)){const b=document.createElement('button');b.textContent=v;b.dataset.wall=k;b.onclick=()=>{mark();S.clear={...clearW(),[k]:!clearW()[k]};save();render()};$('wallb').appendChild(b)}
 $('copy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy list',1500)};
 render();
 </script>
