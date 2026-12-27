@@ -89,7 +89,7 @@ const TYPES={
 };
 const make=(type,o={})=>({id:S.next++,type,x:0,...TYPES[type],...o});
 const snap=v=>Math.round(v*2)/2;
-let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:18,items:[]}, sel=null, undo=[], showC=true, showL=true;
+let S={v:2,door:'curtain',next:1,W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,len:20,items:[]}, sel=null, undo=[], showC=true, showL=true;
 const clearW=()=>S.clear||{front:true};
 
 const opening=()=>S.open?[S.W,S.H]:[S.ow,S.oh];
@@ -99,7 +99,7 @@ function starter(){
   S.items=[];
   const add=(t,o)=>S.items.push(make(t,o));
   add('panel',{x:mid,y:y0,h:top-y0,d:16});
-  add('rod',{x:0,w:mid,y:38}); add('rod',{x:0,w:mid,y:62});
+  add('rod',{x:0,w:mid,y:38}); add('rod',{x:0,w:mid,y:Math.min(65,top-3)});
   add('drawers',{x:rx,w:Math.max(10,off+ow-rx),y:y0,h:28,d:18});
   add('shelf',{x:rx,w:W-rx,y:46,d:16}); add('shelf',{x:rx,w:W-rx,y:57,d:16});
   add('shelf',{x:0,w:W,y:top,d:14});
@@ -156,7 +156,7 @@ function drawItem(it){
     if(showC){const cols=[0xf2a7bb,0xfff1d6,0xa9cfc0,0xc6b4e3,0xf6c99f,0xaac7e8];
       const L=+S.len, cw=Math.min(L*.6,S.D-2);
       for(let i=0,px=x+2;px<x+w-2;px+=2.6,i++){
-        box(g,.7,L-3,cw,px,y-L,d-cw/2,cols[i%6],false);
+        box(g,.7,L-3.6,cw,px,y+.65-L,d-cw/2,cols[i%6],false);
         box(g,.25,2,.25,px+.2,y-2.6,d,0x999999,false);
       }}
   }
@@ -272,7 +272,7 @@ function warnings(){
   for(let i=0;i<a.length;i++){const p=a[i];
     for(let j=i+1;j<a.length;j++){const q=a[j];if(p.type!=='rod'&&q.type!=='rod'&&xo(p,q)&&p.y<q.y+q.h-.05&&q.y<p.y+p.h-.05)out.push(`${TYPES[p.type].name} and ${TYPES[q.type].name} overlap.`)}
     if(p.type==='rod'){
-      const low=p.y-L;
+      const low=p.y+.65-L;
       if(low<0)out.push(`Clothes on the rod at ${fr(p.y)} would touch the floor.`);
       for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&q.d>p.d-6){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);break}
     }
@@ -316,7 +316,7 @@ function render(){
   text=`Closet Planner (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
   document.querySelectorAll('[data-age]').forEach(b=>b.classList.toggle('on',+b.dataset.age===age[0]));
-  $('agenote').textContent=`Clothes hang ${age[0]}" below the bar. Keep bars ${age[2]}" apart, and the lowest bar ${age[0]+Math.ceil(S.sh)+(age[0]<40?2:0)}" or more off the floor.`;
+  $('agenote').textContent=`Clothes reach ${age[0]}" below the top of the bar. Leave 2" between a board and the bar, ${age[0]+2}" from bar to bar, and the lowest bar ${age[0]+Math.ceil(S.sh)}" or more off the floor.`;
   $('nofront').classList.toggle('on',!!S.open);$('nofront').textContent=S.open?'Front wall removed (tap to restore)':'Remove front wall';
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
   document.querySelectorAll('[data-wall]').forEach(b=>b.classList.toggle('on',!!clearW()[b.dataset.wall]));
@@ -335,7 +335,7 @@ const DOORS={curtain:['Curtain','Full opening and no swing room. Screw the rod b
 const WALLS={left:'Left',right:'Right',back:'Back',front:'Front'};
 for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button');b.textContent=v[0];b.dataset.door=k;b.onclick=()=>{mark();S.door=k;save();render()};$('doorb').appendChild(b)}
 for(const [k,v] of Object.entries(WALLS)){const b=document.createElement('button');b.textContent=v;b.dataset.wall=k;b.onclick=()=>{mark();S.clear={...clearW(),[k]:!clearW()[k]};save();render()};$('wallb').appendChild(b)}
-const AGES=[[18,'0 to 1 yr',24],[24,'1 to 4 yrs',28],[30,'5 to 10 yrs',34],[42,'Adult',44]];
+const AGES=[[20,'0 to 1 yr'],[22,'1 to 4 yrs'],[30,'5 to 10 yrs'],[38,'Adult']];
 for(const [L,name] of AGES){const b=document.createElement('button');b.textContent=name;b.dataset.age=L;b.onclick=()=>{mark();S.len=L;save();render()};$('ageb').appendChild(b)}
 $('nofront').onclick=()=>{mark();S.open=!S.open;save();render()};
 $('pick').onchange=e=>{sel=+e.target.value||null;render()};
