@@ -45,6 +45,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 <div id="stage"><div id="insp" hidden><div class="ih"><b id="iname"></b><button id="idone">Done</button></div><div id="editor"></div></div><div id="view"></div></div>
 <div class="row"><button id="front">Front view</button><button id="angle">Angle view</button><button id="clothes" class="on">Clothes</button><button id="dims" class="on">Labels</button><button id="zout" aria-label="Zoom out">− Zoom</button><button id="zin" aria-label="Zoom in">+ Zoom</button></div>
 </div>
+<div id="cmp" hidden><div class="ih"><h1>Compare Layouts</h1><button id="cclose">Close</button></div><div class="mute">Pick up to 4.</div><div class="fit" id="cpick"></div><div id="cgrid"></div></div>
 <div id="split" role="separator" aria-orientation="vertical" title="Drag to resize. Double-click to reset." tabindex="0"></div>
 <div id="side">
 <style>
@@ -69,6 +70,18 @@ td,th{border-bottom:1px solid var(--line);padding:1px 3px;text-align:left;vertic
 .mute{color:var(--mute);font-size:11.5px;margin-top:4px}
 summary{cursor:pointer;font-size:12px;color:var(--mute)}
 [hidden]{display:none!important}
+#minis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:5px}
+#minis:empty{display:none}
+.mini{border:1px solid var(--line);border-radius:8px;overflow:hidden;text-align:center;font-size:11px}
+.mini img{display:block;width:100%;height:92px;object-fit:contain;background:var(--card);cursor:pointer}
+.mini .g2{gap:0}#side .mini button{border-width:1px 0 0;border-radius:0;font-size:11px;padding:3px 0}
+#cmp{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:12px}
+#cmp button{padding:6px 8px}
+#cpick{margin:6px 0;max-width:720px}
+#cgrid{display:grid;gap:8px;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));max-width:1600px}
+#cgrid img{display:block;width:100%;height:52vh;object-fit:contain}
+#cgrid table{margin:4px 0}
+@media(max-width:700px){#cgrid{grid-template-columns:repeat(2,minmax(0,1fr))}#cgrid img{height:34vh}}
 @media(min-width:821px){
 .wrap{height:100vh;grid-template-rows:minmax(0,1fr)}
 #left{display:flex;flex-direction:column;position:static;min-height:0;align-self:stretch}
@@ -80,6 +93,7 @@ summary{cursor:pointer;font-size:12px;color:var(--mute)}
 <div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card"><select id="pick" aria-label="Pick a piece"></select><div class="mute">Click a piece to see its options next to the closet.</div><div id="warns"></div></div>
+<div class="card"><div class="ih"><h2>Saved Layouts</h2><span class="mute" id="savednote"></span></div><div class="g2"><button id="keep">Save this layout</button><button id="compare">Compare</button></div><div id="minis"></div></div>
 <div class="card"><h2>See-Through Walls</h2><div class="g4" id="wallb"></div><button id="nofront" style="width:100%;margin-top:5px">Remove front wall</button></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
 <button id="doormore" aria-expanded="false" style="width:100%;margin-top:5px">Door covering</button>
@@ -434,6 +448,54 @@ function render(){
   for(const [i,k] of [['cw','W'],['ch','H'],['cd','D'],['cow','ow'],['coh','oh'],['csh','sh'],['csd','sd']])$(i).value=S[k];
 }
 for(const [i,k,lo,hi] of [['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]])$(i).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){mark();S[k]=Math.max(lo,Math.min(hi,v));S.ow=Math.min(S.ow,S.W);save()}render()};
+/* ---------- saved layouts and compare ---------- */
+const SKEY='closet-saved';
+let saved=[], picks=new Set(); try{saved=JSON.parse(localStorage.getItem(SKEY))||[]}catch{}
+const keepSaved=()=>{try{localStorage.setItem(SKEY,JSON.stringify(saved))}catch{}};
+// picture and counts for any saved state, without disturbing the design on screen
+function snapshot(state){
+  const keep=[S,sel,yaw,pitch,zoom,showL,showC];
+  S=JSON.parse(state);sel=null;yaw=.45;pitch=.18;zoom=1;showL=false;showC=true;
+  S.items.forEach(clamp);draw();
+  R.setSize(360,540,false);cam.aspect=2/3;cam.updateProjectionMatrix();
+  const tan=Math.tan(cam.fov*Math.PI/360),dist=Math.max((S.H+6)/2/tan,(S.W+10)/2/tan/cam.aspect)+S.D,t=new THREE.Vector3(S.W/2,S.H/2,S.D/2);
+  cam.position.set(t.x+dist*Math.sin(yaw)*Math.cos(pitch),t.y+dist*Math.sin(pitch),t.z+dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(t);R.render(scene,cam);
+  const img=R.domElement.toDataURL('image/png'),a=S.items,sum=f=>a.reduce((n,i)=>n+f(i),0);
+  const stats=[['Hanging rod',fr(sum(i=>i.type==='rod'?i.w:0))],['Shelves',sum(i=>i.type==='shelf'?1:0)],['Drawers',sum(i=>i.type==='drawers'?i.n:0)],
+    ['Cubbies',sum(i=>i.type==='tower'?i.n*(i.bin?i.cols:1):i.type==='organizer'?i.cols*i.rows:0)],['Bins',sum(i=>i.type==='bin'?1:0)],
+    ['Shoe boxes',sum(i=>i.type==='shoe'?Math.floor(i.w/(BOX[i.size||'men'][1]+.25)):i.type==='organizer'?i.cols*i.rows:0)],['Warnings',warnings().length]];
+  [S,sel,yaw,pitch,zoom,showL,showC]=keep;draw();
+  return {img,stats};
+}
+const loadLayout=state=>{mark();sel=null;S=JSON.parse(state);save();render()};
+function minis(){
+  const box=$('minis');box.innerHTML='';
+  saved.forEach((v,i)=>{v.shot=v.shot||snapshot(v.state);
+    const m=document.createElement('div');m.className='mini';
+    m.innerHTML=`<img src="${v.shot.img}" alt="${v.name}" title="Open ${v.name}">${v.name}<div class="g2"><button>Open</button><button>Delete</button></div>`;
+    const [open,del]=m.querySelectorAll('button');
+    open.onclick=m.querySelector('img').onclick=()=>loadLayout(v.state);
+    del.onclick=()=>{if(del.textContent==='Delete'){del.textContent='Sure?';setTimeout(()=>del.textContent='Delete',3000);return}saved.splice(i,1);keepSaved();minis()};
+    box.appendChild(m)});
+  $('savednote').textContent=saved.length?`${saved.length} of 4`:'';
+  $('keep').disabled=saved.length>=4;$('keep').textContent=saved.length>=4?'Delete one to save':'Save this layout';
+  $('compare').disabled=!saved.length;
+}
+$('keep').onclick=()=>{let n=1;while(saved.some(v=>v.name==='Layout '+n))n++;saved.push({name:'Layout '+n,state:JSON.stringify(S)});keepSaved();minis()};
+function compare(){
+  const all=[{name:'On screen now',state:JSON.stringify(S),now:true},...saved];
+  const chips=$('cpick');chips.innerHTML='';
+  for(const v of all){const b=document.createElement('button');b.textContent=v.name;b.className=picks.has(v.name)?'on':'';
+    b.onclick=()=>{if(picks.has(v.name))picks.delete(v.name);else if(picks.size<4)picks.add(v.name);compare()};chips.appendChild(b)}
+  const show=all.filter(v=>picks.has(v.name)),grid=$('cgrid');grid.innerHTML='';grid.style.setProperty('--n',Math.max(2,show.length));
+  for(const v of show){const shot=v.now?snapshot(v.state):(v.shot=v.shot||snapshot(v.state));
+    const c=document.createElement('div');c.className='card';
+    c.innerHTML=`<h2>${v.name}</h2><img src="${shot.img}" alt="${v.name}"><table>${shot.stats.map(([k,n])=>`<tr><td>${k}</td><td>${n}</td></tr>`).join('')}</table>${v.now?'':'<button style="width:100%">Use this one</button>'}`;
+    const use=c.querySelector('button');if(use)use.onclick=()=>{$('cmp').hidden=true;loadLayout(v.state)};
+    grid.appendChild(c)}
+}
+$('compare').onclick=()=>{picks=new Set(['On screen now',...saved.slice(0,3).map(v=>v.name)]);$('cmp').hidden=false;compare()};
+$('cclose').onclick=()=>{$('cmp').hidden=true};
 $('starter').onclick=()=>{mark();sel=null;starter();save();render()};
 $('clear').onclick=()=>{mark();sel=null;S.items=[];save();render()};
 $('undo').onclick=()=>{if(undo.length){S=JSON.parse(undo.pop());sel=null;save();render()}};
@@ -455,6 +517,7 @@ $('doormore').onclick=e=>{const h=!$('doorbox').hidden;$('doorbox').hidden=h;e.t
 $('more').onclick=e=>{const h=!$('sizes').hidden;$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
 $('copy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy list',1500)};
 render();
+minis();
 </script>
 </body>
 </html>
