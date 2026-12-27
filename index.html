@@ -739,7 +739,7 @@ function render(){
 const SIZES=[['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]];
 function fillBuild(){$('backella').hidden=(S.who??'Ella')==='Ella';$('who').value=S.who&&S.who!=='Ella'&&S.who!=='My'?S.who:'';for(const [i,k] of SIZES)$(i).value=S[k]}
 $('backella').onclick=()=>{mark();let e;try{e=JSON.parse(localStorage.getItem('closet-ella'))}catch{}if(valid(e))S=e;else{Object.assign(S,{who:'Ella',W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,open:false});starter()}sel=null;save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
-$('build').onclick=()=>{mark();for(const [i,k,lo,hi] of SIZES){let v=parseFloat($(i).value);if(!isFinite(v)&&lo===0)v=0;if(isFinite(v))S[k]=Math.max(lo,Math.min(hi,v))}if(!S.sh||!S.sd)S.sh=S.sd=0;S.ow=Math.min(S.ow,S.W);S.who=tidy($('who').value)||'My';S.open=false;sel=null;starter();save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
+$('build').onclick=()=>{mark();for(const [i,k,lo,hi] of SIZES){let v=parseFloat($(i).value);if(!isFinite(v)&&lo===0)v=0;if(isFinite(v))S[k]=Math.max(lo,Math.min(hi,v))}if(!S.sh||!S.sd)S.sh=S.sd=0;S.ow=Math.min(S.ow,S.W);S.oh=Math.min(S.oh,S.H);S.who=tidy($('who').value)||'My';S.open=false;sel=null;starter();save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
 /* ---------- saved layouts, files, build details and compare ---------- */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const tidy=t=>String(t||'').replace(/[<>&"'\\\/:*?|#]/g,'').trim().slice(0,30);
