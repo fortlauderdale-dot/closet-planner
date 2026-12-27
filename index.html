@@ -15,7 +15,7 @@ button,input,select{font:inherit;color:inherit}
 button{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 11px;cursor:pointer}
 button.on,button.main{background:var(--acc);border-color:var(--acc);color:var(--accink)}
 input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px;width:100%;min-width:0}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:12px;padding:12px;max-width:1300px;margin:auto}
+.wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;max-width:1600px;margin:auto}
 @media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}}
 </style>
 </head>
@@ -25,7 +25,7 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
 <style>
 #left{position:sticky;top:0;align-self:start;background:var(--bg);z-index:2;padding-bottom:4px;min-width:0}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
-#view{height:min(76vh,680px);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);touch-action:none}
+#view{height:60vh;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);touch-action:none}
 #view canvas{display:block}
 @media(max-width:820px){#view{height:44vh}}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -36,27 +36,39 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 </div>
 <div id="side">
 <style>
-#side{display:flex;flex-direction:column;gap:10px;min-width:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-label{display:block;font-size:12px;color:var(--mute)}
-.step{display:flex;gap:3px}.step button{padding:6px 10px}.step input{text-align:center}
-.warn{color:var(--warn);font-size:13px;margin:6px 0 0}
-table{width:100%;border-collapse:collapse;font-size:13px}
-td,th{border-bottom:1px solid var(--line);padding:5px 3px;text-align:left;vertical-align:top}
-.mute{color:var(--mute);font-size:13px}
+#side{display:flex;flex-direction:column;gap:8px;min-width:0;font-size:13px}
+#side button{padding:6px 4px;font-size:13px;border-radius:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+h2{font-size:13px;margin:0 0 6px}
+.tabs,.g2,.g3,.g4{display:grid;gap:5px}
+.tabs,.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3,.grid3{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#side input,#side select{padding:4px 5px;font-size:13px}
+label{display:block;font-size:11px;color:var(--mute)}
+.step{display:flex;gap:2px}#side .step button{padding:3px 0;width:26px;flex:none}.step input{text-align:center;-moz-appearance:textfield}.step input::-webkit-inner-spin-button{display:none}
+.warn{color:var(--warn);font-size:12px;margin:5px 0 0}
+table{width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.25}
+td,th{border-bottom:1px solid var(--line);padding:1px 3px;text-align:left;vertical-align:top}
+.mute{color:var(--mute);font-size:11.5px;margin-top:4px}
+summary{cursor:pointer;font-size:12px;color:var(--mute)}
+[hidden]{display:none!important}
+@media(min-width:821px){
+.wrap{height:100vh;grid-template-rows:minmax(0,1fr)}
+#left{display:flex;flex-direction:column;position:static;min-height:0;align-self:stretch}
+#view{flex:1;height:auto;min-height:0}
+#side{min-height:0;overflow-y:auto}}
 </style>
-<div class="card"><h2>Door Covering</h2><div class="row" id="doorb" style="margin:0"></div><div class="mute" id="doornote"></div><h2 style="margin-top:12px">See-Through Walls</h2><div class="row" id="wallb" style="margin:0"></div></div>
-<div class="card"><h2>Add To Closet</h2><div class="row" id="add" style="margin:0"></div></div>
-<div class="card" id="editor"></div>
-<div class="card"><h2>Closet Size (Inches)</h2>
-<div class="grid3"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div>
-<div class="row"><button id="starter">Starter layout</button><button id="clear">Empty closet</button></div>
-<label style="margin-top:8px">Clothes size<select id="len"><option value="18">Baby</option><option value="28">Kid</option><option value="42">Adult shirts</option></select></label>
+<div class="tabs"><button id="t1" class="on">Design</button><button id="t2">Supply List</button></div>
+<div id="p1" style="display:contents">
+<div class="card"><h2>Add To Closet</h2><div class="g4" id="add"></div></div>
+<div class="card"><select id="pick" aria-label="Pick a piece"></select><div id="editor"></div><div id="warns"></div></div>
+<div class="card"><h2>Door Covering</h2><div class="g4" id="doorb"></div><div class="mute" id="doornote"></div><h2 style="margin-top:8px">See-Through Walls</h2><div class="g4" id="wallb"></div></div>
+<div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
+<div id="sizes" hidden><select id="len" aria-label="Clothes size" style="margin-top:6px"><option value="18">Baby clothes</option><option value="28">Kid clothes</option><option value="42">Adult shirts</option></select>
+<div class="grid3" style="margin-top:6px"><label>Width<input id="cw" type="number" inputmode="decimal"></label><label>Height<input id="ch" type="number" inputmode="decimal"></label><label>Depth<input id="cd" type="number" inputmode="decimal"></label><label>Door width<input id="cow" type="number" inputmode="decimal"></label><label>Door height<input id="coh" type="number" inputmode="decimal"></label><span></span><label>Step height<input id="csh" type="number" inputmode="decimal"></label><label>Step depth<input id="csd" type="number" inputmode="decimal"></label></div></div></div>
 </div>
-<div class="card"><h2>In This Closet</h2><div id="list" class="row" style="margin:0"></div><div id="warns"></div></div>
-<div class="card"><h2>Supply List</h2><div id="supply"></div><div class="row"><button class="main" id="copy">Copy list</button></div></div>
+<div id="p2" class="card" hidden><button class="main" id="copy" style="width:100%;margin-bottom:6px">Copy list</button><div id="supply"></div></div>
 </div>
 </div>
 <script type="module">
@@ -226,20 +238,20 @@ view.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.45,Math.min(
 
 /* ---------- panels ---------- */
 for(const [k,t] of Object.entries(TYPES)){
-  const b=document.createElement('button');b.textContent='+ '+t.name;
+  const b=document.createElement('button');b.textContent=k==='hooks'||k==='bin'||k==='rod'?'+ '+(k==='rod'?'Rod':t.name):'+ '+t.name.replace('Cubby Tower','Cubbies').replace('Shoe Shelf','Shoes');
   b.onclick=()=>{mark();const it=make(k);it.x=snap((S.W-it.w)/2);if(k==='panel'){it.h=Math.min(72,S.H)}clamp(it);S.items.push(it);sel=it.id;save();render()};
   $('add').appendChild(b);
 }
 function editor(){
   const it=cur(),el=$('editor');
-  if(!it){el.innerHTML='<h2>Edit</h2><div class="mute">Tap a piece to edit it, then drag it to move it.</div>';return}
+  if(!it){el.innerHTML='<div class="mute">Tap a piece in the closet to edit or drag it.</div>';return}
   const f=[];
   if(it.type!=='panel')f.push(['w','Width',1]);
   f.push(['x','From left wall',1],['y','From floor',1]);
   if(['panel','drawers','tower','bin'].includes(it.type))f.push(['h','Height',1]);
   f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
-  el.innerHTML=`<h2>${TYPES[it.type].name}</h2><div class="grid2">${f.map(([k,l])=>`<label>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div><div class="row"><button id="fill">Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  el.innerHTML=`<div class="g3" style="margin:6px 0">${f.map(([k,l])=>`<label>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div><div class="g3"><button id="fill">Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
   const set=(k,v)=>{if(!isFinite(v))return;mark();it[k]=k==='n'?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);save();render()};
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
   el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
@@ -294,8 +306,7 @@ function supply(){
 let text='';
 function render(){
   S.items.forEach(clamp);draw();editor();
-  $('list').innerHTML='';
-  for(const it of [...S.items].sort((a,b)=>a.x-b.x||b.y-a.y)){const b=document.createElement('button');b.textContent=`${TYPES[it.type].name} ${fr(it.y)} up`;if(it.id===sel)b.className='on';b.onclick=()=>{sel=it.id;render()};$('list').appendChild(b)}
+  $('pick').innerHTML='<option value="">Pick a piece</option>'+[...S.items].sort((a,b)=>a.x-b.x||b.y-a.y).map(it=>`<option value="${it.id}"${it.id===sel?' selected':''}>${TYPES[it.type].name}, ${fr(it.y)} up</option>`).join('');
   $('warns').innerHTML=warnings().map(w=>`<p class="warn">${w}</p>`).join('');
   const s=supply();
   $('supply').innerHTML=s.buy.length?`<table><tr><th>Qty</th><th>Buy</th></tr>${s.buy.map(([k,q])=>`<tr><td>${q}</td><td>${k}</td></tr>`).join('')}</table>`+(s.cut.length?`<table style="margin-top:10px"><tr><th>Qty</th><th>Cut</th><th>Stock</th><th>Size</th></tr>${s.cut.map(([q,n,t,l,w])=>`<tr><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`:''):'<div class="mute">Add a piece to start the list.</div>';
@@ -317,6 +328,10 @@ const DOORS={curtain:['Curtain','Full opening and no swing room. Screw the rod b
 const WALLS={left:'Left',right:'Right',back:'Back',front:'Front'};
 for(const [k,v] of Object.entries(DOORS)){const b=document.createElement('button');b.textContent=v[0];b.dataset.door=k;b.onclick=()=>{mark();S.door=k;save();render()};$('doorb').appendChild(b)}
 for(const [k,v] of Object.entries(WALLS)){const b=document.createElement('button');b.textContent=v;b.dataset.wall=k;b.onclick=()=>{mark();S.clear={...clearW(),[k]:!clearW()[k]};save();render()};$('wallb').appendChild(b)}
+$('pick').onchange=e=>{sel=+e.target.value||null;render()};
+const tab=n=>{for(const i of [1,2]){$('p'+i).style.display=i===n?(i===1?'contents':''):'none';$('p'+i).hidden=i!==n;$('t'+i).classList.toggle('on',i===n)}};
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+$('more').onclick=e=>{const h=!$('sizes').hidden;$('sizes').hidden=h;e.target.classList.toggle('on',!h);e.target.setAttribute('aria-expanded',!h);if(!h)$('sizes').scrollIntoView({block:'nearest'})};
 $('copy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy list',1500)};
 render();
 </script>
