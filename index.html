@@ -8,7 +8,10 @@
 <style>
 :root{--bg:#f6f3ef;--card:#fff;--ink:#24211e;--mute:#6d665f;--line:#ddd6cd;--acc:#8a4b63;--accink:#fff;--warn:#9a4a00}
 @media (prefers-color-scheme:dark){:root{--bg:#191715;--card:#24211e;--ink:#f0ebe5;--mute:#a89f95;--line:#3c3732;--acc:#d392ab;--accink:#1d1216;--warn:#f0aa60}}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+input,#sheet{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+button,select{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
 h1{font-size:19px;margin:0}h2{font-size:15px;margin:0 0 8px}
 button,input,select{font:inherit;color:inherit}
@@ -44,6 +47,10 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px;mar
 #insp .g3,#insp .g4,#insp .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
 #insp .step button{padding:5px 0;width:28px;flex:none}
 #view canvas{display:block}
+#insp label.count{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+#insp label.count .step button{width:28px!important;min-height:0!important;height:28px;padding:0}
+#insp label.count .step input{width:34px!important;flex:none;padding:2px 0!important}
+#insp .acts{display:flex;flex-wrap:wrap;gap:5px}#insp .acts button{flex:1 1 30%}#insp .acts [hidden]{display:none}
 @media(max-width:820px){#stage{height:56vh}}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>
@@ -117,7 +124,6 @@ body:not(.phone) .wrap{height:100vh;grid-template-rows:minmax(0,1fr)}
 #stage{flex:1;height:auto;min-height:0}
 #side{min-height:0;overflow-y:auto}}
 /* phone: closet on top, one short panel below, nothing to scroll past */
-#ptabs{display:none}
 body.phone .wrap{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:6px;gap:6px}
 body.phone #left{align-self:stretch;position:static;flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;padding:0}
 body.phone header{margin-bottom:6px}body.phone h1{font-size:17px}body.phone #undo{padding:6px 16px!important}
@@ -133,8 +139,8 @@ body.phone #p1{display:contents!important}
 body.phone #side select{min-height:38px}
 body.phone #add{grid-template-columns:repeat(3,minmax(0,1fr))}
 body.phone input,body.phone select,body.phone #side input,body.phone #side select{font-size:16px}
-body.phone #ptabs{display:grid;flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:sticky;top:0;z-index:3;background:var(--bg);padding-bottom:2px}
-body.phone[data-tab=add] .t-options,body.phone[data-tab=add] .t-age-note,body.phone[data-tab=options] .t-add,body.phone[data-tab=saved] #side .card,body.phone:not([data-tab=saved]) #saves{display:none}
+body.phone #side .t-age{display:none}
+body.phone #agesel{flex:1.2;min-width:0;width:auto;min-height:38px;padding:4px}
 body.phone #saves{position:static;width:auto;flex:none;flex-direction:row;flex-wrap:wrap;pointer-events:auto}
 body.phone #saves>button{flex:1 1 40%}
 body.phone #saves>#minis{flex:1 0 100%;flex-direction:row}
@@ -144,9 +150,14 @@ body.phone .mini input{font-size:16px;padding:2px 0}body.phone .mini::after{disp
 body.phone #insp{width:auto;max-height:none;flex:none;overflow:visible;border:2px solid var(--acc);border-radius:12px;background:var(--card);font-size:14px}
 body.phone #insp .g3,body.phone #insp .g4,body.phone #insp .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
 body.phone #insp .step input{min-width:0;padding:5px 0}
-body.phone #side .t-add:has(#add){order:-1}body.phone #ptabs{order:-2}
+body.phone #side .t-add{order:-1}body.phone #side #warns{order:-2}body.phone #side .t-add h2{display:none}
 body.phone #insp .step button{width:38px}
 body.phone #side:has(#insp:not([hidden]))>:not(#insp){display:none!important}
+body.phone #side:has(#insp:not([hidden])){height:auto;max-height:60vh;max-height:60dvh}
+body.phone #insp{padding:6px 8px}body.phone #side #insp button{min-height:34px}
+body.phone #insp .flds label{font-size:12px}body.phone #side #insp label.count .step button{min-height:30px!important;height:30px;width:32px!important}body.phone #side #insp .step input{padding:4px 0}
+body.phone #insp .mute{display:none}
+@media(orientation:landscape){body.phone #side:has(#insp:not([hidden])){height:auto;max-height:none}}
 body.phone #cgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc(50% - 4px);justify-content:start;overflow-x:auto}
 body.phone #cgrid canvas{height:40vh}
 body.phone #cpick button{min-width:0}
@@ -155,7 +166,7 @@ body.phone #cpick button{min-width:0}
 @media(orientation:landscape){body.phone .wrap{flex-direction:row}body.phone #side{width:44%;height:auto}body.phone #cgrid canvas{height:52vh}}
 </style>
 <div id="p1" style="display:contents">
-<div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div><div class="mute" id="agenote"></div></div>
+<div class="card"><h2>Clothes By Age</h2><div class="g4" id="ageb"></div></div>
 <div class="card"><h2>Add To Closet</h2><div class="fit" id="add"></div></div>
 <div class="card" id="warns"></div>
 <div class="card"><div class="g3"><button id="starter">Starter layout</button><button id="clear">Empty closet</button><button id="more" aria-expanded="false">Sizes</button></div>
@@ -386,6 +397,7 @@ function frame(){
     if(o.userData.id){const i=S.items.find(q=>q.id===o.userData.id);if(i)o.visible=!(pitch>1&&i.type==='shelf'&&i.w>=S.W-.1&&i.y>S.H/2)}});
   const t=new THREE.Vector3(S.W/2,S.H/2,S.D/2);
   const sp=S.items.find(i=>i.id===sel);if(sp&&zoom<1)t.lerp(new THREE.Vector3(sp.x+sp.w/2,sp.y+(sp.h||0)/2,S.D/2),Math.min(1,(1-zoom)*1.6));
+  if(typeof dragging==='function'){const d=dragging();if(d){d.look=d.look||t.clone();t.copy(d.look)}}
   cam.position.set(t.x+dist*Math.sin(yaw)*Math.cos(pitch),t.y+dist*Math.sin(pitch),t.z+dist*Math.cos(yaw)*Math.cos(pitch));
   cam.lookAt(t); R.render(scene,cam);
 }
@@ -405,7 +417,7 @@ $('idone').onclick=()=>{sel=null;render()};
 /* ---------- touch and mouse ---------- */
 const ray=new THREE.Raycaster(), pts=new Map(); let drag=null, pinch=0;
 function cast(e){const r=R.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam)}
-function hit(e){cast(e);for(const h of ray.intersectObjects(world.children,true)){if(!h.object.isMesh)continue;let o=h.object;while(o&&!o.userData.id)o=o.parent;if(o)return {id:o.userData.id,p:h.point}}return null}
+function hit(e,want){cast(e);for(const h of ray.intersectObjects(world.children,true)){if(!h.object.isMesh)continue;let o=h.object;while(o&&!o.userData.id)o=o.parent;if(o&&(!want||o.userData.id===want))return {id:o.userData.id,p:h.point}}return null}
 const flatOK=it=>it.type==='shelf'||it.type==='shoe';
 const zo=it=>it.type==='bin'?(it.on?it.z||0:it.y<S.sh?S.sd:it.z||0):!flatOK(it)?0:it.front?S.D-it.d:it.y<S.sh?S.sd:0;
 const BINS={'11':[10.5,10.5,11],'13':[13,13,13]};
@@ -482,24 +494,28 @@ function reflow(p,list){
   }
 }
 const cur=()=>S.items.find(i=>i.id===sel);
+function dragging(){return drag&&!drag.orbit?drag:null}
 view.addEventListener('pointerdown',e=>{
   view.setPointerCapture(e.pointerId); pts.set(e.pointerId,e);
   if(pts.size===2){drag=null;const [a,b]=[...pts.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);return}
   const h=hit(e);
-  if(h){sel=h.id;const it=cur(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-h.p.z);drag={plane,px:h.p.x,py:h.p.y,x:it.x,y:it.y,moved:false,sx:e.clientX,sy:e.clientY,anchors:it.type==='panel'?anchors(it):null};render()}
-  else drag={orbit:true,sx:e.clientX,sy:e.clientY,moved:false};
+  const touch=e.pointerType==='touch';
+  // on touch, the picked piece can be moved even when something sits in front of it
+  const mine=touch&&sel?hit(e,sel):null, g=mine||(touch?null:h);
+  if(g){sel=g.id;const it=cur(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-g.p.z);drag={tap:h?.id,plane,px:g.p.x,py:g.p.y,x:it.x,y:it.y,moved:false,sx:e.clientX,sy:e.clientY,anchors:it.type==='panel'?anchors(it):null};render()}
+  else drag={orbit:true,pick:h?.id,touch,ox:e.clientX,oy:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};
 });
 view.addEventListener('pointermove',e=>{
   if(!pts.has(e.pointerId))return; pts.set(e.pointerId,e);
   if(pts.size===2){const [a,b]=[...pts.values()],n=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch&&n){zoom=Math.max(.35,Math.min(2,zoom*pinch/n));pinch=n;frame()}return}
   if(!drag)return;
-  if(drag.orbit){yaw-=(e.clientX-drag.sx)*.008;pitch=Math.max(-.2,Math.min(1.54,pitch+(e.clientY-drag.sy)*.005));if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>1)drag.moved=true;drag.sx=e.clientX;drag.sy=e.clientY;frame();return}
-  if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;
+  if(drag.orbit){if(drag.touch&&!drag.moved&&Math.hypot(e.clientX-drag.ox,e.clientY-drag.oy)<8)return;drag.moved=drag.moved||!!drag.touch;yaw-=(e.clientX-drag.sx)*.008;pitch=Math.max(-.2,Math.min(1.54,pitch+(e.clientY-drag.sy)*.005));if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>1)drag.moved=true;drag.sx=e.clientX;drag.sy=e.clientY;frame();return}
+  if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<(e.pointerType==='touch'?10:6))return;
   const it=cur(),p=new THREE.Vector3();cast(e);if(!it||!ray.ray.intersectPlane(drag.plane,p))return;
   if(!drag.moved){mark();drag.moved=true;delete it.on}
   it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else clamp(it);if(drag.anchors)reflow(it,drag.anchors);draw();
 });
-const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&sel){sel=null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}drag=null;pinch=0;$('insp').hidden=!cur();frame()};
+const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&(drag.pick||sel)){sel=drag.pick||null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}else if(drag&&!drag.orbit&&drag.tap&&drag.tap!==sel){sel=drag.tap;render()}drag=null;pinch=0;$('insp').hidden=!cur();frame()};
 view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
 view.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.35,Math.min(2,zoom*(1+e.deltaY*.001)));frame()},{passive:false});
 
@@ -516,19 +532,18 @@ function editor(){
   $('iname').textContent=TYPES[it.type].name;
   const f=[],org=it.type==='organizer';
   if(it.type!=='panel'&&!org)f.push(['w','Width',1]);
-  f.push(['x','From left wall',1],['y','From floor',1]);
   if(it.type==='bin'){const i=f.findIndex(a=>a[0]==='w');if(i>=0)f.splice(i,1)}
   if(['panel','drawers','tower'].includes(it.type))f.push(['h','Height',1]);
   if(it.type==='bin'){}else if(!org)f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
   if(it.bin&&it.type!=='bin'){for(const k of ['w','h']){const i=f.findIndex(a=>a[0]===k);if(i>=0)f.splice(i,1)}if(it.type==='tower')f.push(['cols','Across',1])}
-  el.innerHTML=`<div class="${f.length>3?'g4':'g3'}" style="margin:6px 0">${f.map(([k,l])=>`<label>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${org?`Each cubby: ${fr(BOX[it.size][1])} W x ${fr(BOX[it.size][2])} H x ${fr(BOX[it.size][3])} D.`:`Fits ${Math.floor(it.w/(BOX[it.size||'men'][1]+.25))} across. Box: ${fr(BOX[it.size||'men'][1])} W x ${fr(BOX[it.size||'men'][2])} H x ${fr(BOX[it.size||'men'][3])} L.`}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${fr(it.w)} W x ${fr(it.h)} H x ${fr(it.d)} D.</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="${flatOK(it)?'g5':'g3'}">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="front"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  el.innerHTML=`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${org?`Each cubby: ${fr(BOX[it.size][1])} W x ${fr(BOX[it.size][2])} H x ${fr(BOX[it.size][3])} D.`:`Fits ${Math.floor(it.w/(BOX[it.size||'men'][1]+.25))} across. Box: ${fr(BOX[it.size||'men'][1])} W x ${fr(BOX[it.size||'men'][2])} H x ${fr(BOX[it.size||'men'][3])} L.`}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div><div class="mute" style="margin-bottom:5px">${fr(it.w)} W x ${fr(it.h)} H x ${fr(it.d)} D.</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
   const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
   el.querySelectorAll('input').forEach(i=>i.onchange=()=>set(i.dataset.k,parseFloat(i.value)));
   el.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{mark();it.size=b.dataset.size;if(it.type==='shoe')it.d=BOX[it.size][3];if(it.type==='bin')snapBin(it);else clamp(it);save();render()});
   if($('flat'))$('flat').onclick=()=>{mark();it.flat=!it.flat;save();render()};
-  if($('front'))$('front').onclick=()=>{mark();it.front=!it.front;save();render()};
+  if($('atfront'))$('atfront').onclick=()=>{mark();it.front=!it.front;save();render()};
   el.querySelectorAll('[data-fit]').forEach(b=>b.onclick=()=>{mark();const k=b.dataset.fit;
     if(it.bin===k){delete it.bin;S.items=S.items.filter(o=>o.on!==it.id)}
     else{const [bw]=BINS[k];if(it.type==='shelf')it.count=Math.max(1,Math.floor((it.w-GAP)/(bw+GAP)));else it.cols=it.cols||1;it.bin=k;clamp(it);fill(it);raise(it)}
@@ -547,7 +562,7 @@ function editor(){
     it.x=l;it.w=r-l;clamp(it);save();render()};
 }
 const inCubby=(b,t)=>b.type==='bin'&&t.type==='tower'&&b.x>=t.x-.05&&b.x+b.w<=t.x+t.w+.05&&b.y>=t.y-.05&&b.y+b.h<=t.y+t.h+.05;
-function warnings(){
+function warnings(all){
   const out=[],L=+S.len,a=S.items;
   const xo=(p,q)=>p.x<q.x+q.w-.05&&q.x<p.x+p.w-.05;
   for(let i=0;i<a.length;i++){const p=a[i];
@@ -555,13 +570,48 @@ function warnings(){
     if(p.type==='rod'){
       const low=p.y+.65-L;
       if(low<S.sh)out.push(`Clothes on the rod at ${fr(p.y)} would reach the step or floor.`);
-      for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&zo(q)+q.d>p.d-6){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);break}
+      for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&zo(q)+q.d>p.d-6){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);if(!all)break}
     }
   }
   const [ow]=opening(),off=(S.W-ow)/2;
   for(const p of a)if(p.type==='drawers'&&(p.x<off-.05||p.x+p.w>off+ow+.05))out.push('Drawers would hit the door frame when opened.');
-  return [...new Set(out)];
+  return all?out:[...new Set(out)];
 }
+// move pieces to the closest open spot; only take one out when there's nowhere to put it
+function fixAll(){
+  mark();sel=null;let moved=0,removed=[];
+  const count=()=>{sync();return warnings(true).length};
+  for(let pass=0;pass<40&&count();pass++){
+    const n=count(),free=S.items.filter(i=>!i.on).sort((a,b)=>b.id-a.id),[ow]=opening(),off=(S.W-ow)/2;
+    let best=null;
+    for(const c of free){
+      const x0=c.x,y0=c.y,w0=c.w;
+      const widths=['panel','bin','organizer'].includes(c.type)?[w0]:[w0,w0*.75,w0*.5].map(v=>Math.round(v*4)/4).filter((v,i)=>!i||v>=8);
+      for(const w of widths){
+        const others=S.items.filter(o=>o!==c);
+        const xs=new Set([x0,0,S.W-w,off,off+ow-w,...others.flatMap(o=>[o.x+o.w,o.x-w])]),ys=new Set([y0,0,S.sh]);
+        for(let y=S.sh;y<=S.H-c.h;y++)ys.add(y);
+        for(const x of xs)for(const y of ys){
+          c.w=w;c.x=x;c.y=y;clamp(c);
+          if(Math.abs(c.x-x)>.01||Math.abs(c.y-y)>.01)continue;
+          const k=count();if(k>=n)continue;
+          const cost=Math.abs(x-x0)+Math.abs(y-y0)+(w0-w)*8;
+          if(!best||k<best.k||(k===best.k&&cost<best.cost))best={k,cost,c,x,y,w};
+        }
+        c.x=x0;c.y=y0;c.w=w0;sync();
+      }
+    }
+    if(best){Object.assign(best.c,{x:best.x,y:best.y,w:best.w});clamp(best.c);if(best.c.bin&&best.c.type!=='bin')fill(best.c);moved++;continue}
+    let out=null;const keep=S.items;
+    for(const c of free){S.items=keep.filter(o=>o!==c&&o.on!==c.id);const k=count();S.items=keep;if(!out||k<out.k)out={k,c}}
+    if(!out)break;
+    S.items=keep.filter(o=>o!==out.c&&o.on!==out.c.id);removed.push(TYPES[out.c.type].name.toLowerCase());
+  }
+  sync();save();
+  fixNote=[moved?'Moved pieces to open spots.':'',removed.length?`No room for: ${removed.join(', ')}.`:'',moved||removed.length?'Undo puts it back.':''].filter(Boolean).join(' ');
+  render();
+}
+let fixNote='';
 function supply(){
   const cut=new Map(),buy=new Map();let a34=0,a12=0,a14=0;
   const dims=new Map();
@@ -604,12 +654,13 @@ function pack(list,t){
 let text='';
 function render(){
   S.items.forEach(clamp);sync();save();draw();editor();
-  $('warns').innerHTML=warnings().map(w=>`<p class="warn">${w}</p>`).join('');
+  const bad=warnings();$('warns').innerHTML=bad.map(w=>`<p class="warn">${w}</p>`).join('')+(bad.length?'<button id="fixit" class="main" style="width:100%;margin-top:5px">Fix it for me</button>':'')+(fixNote?`<div class="mute">${fixNote}</div>`:'');
+  fixNote='';if(bad.length)$('fixit').onclick=fixAll;
   const s=supply();
   text=`Ella's Closet (${fr(S.W)} W x ${fr(S.H)} H x ${fr(S.D)} D)\n\nBUY\n`+s.buy.map(([k,q])=>`${q} - ${k}`).join('\n')+'\n\nCUT\n'+s.cut.map(([q,n,t,l,w])=>`${q} - ${n}, ${t}, ${l} x ${w}`).join('\n');
   const age=AGES.reduce((a,b)=>Math.abs(b[0]-S.len)<Math.abs(a[0]-S.len)?b:a);S.len=age[0];
   document.querySelectorAll('[data-age]').forEach(b=>b.classList.toggle('on',+b.dataset.age===age[0]));
-  $('agenote').textContent=`Hangs ${age[0]}". Board to bar 2", bar to bar ${age[0]+2}", lowest bar ${age[0]+Math.ceil(S.sh)}" or higher.`;
+  if($('agesel'))$('agesel').value=age[0];
   $('nofront').classList.toggle('on',!!S.open);$('nofront').textContent=S.open?'Restore front wall':'Remove front wall';
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
   $('doornote').textContent=DOORS[S.door][1];
@@ -760,14 +811,18 @@ render();
 minis();
 /* ---------- phone layout ---------- */
 {const q=matchMedia('(pointer:coarse), (max-width:600px)'),side=$('side');
-const bar=document.createElement('div');bar.id='ptabs';side.prepend(bar);
-document.querySelectorAll('#side .card').forEach((c,i)=>c.classList.add(i<3?'t-add':'t-options'));
-const show=t=>{document.body.dataset.tab=t;side.scrollTop=0;for(const b of bar.children)b.classList.toggle('on',b.dataset.t===t)};
-for(const [t,n] of [['add','Add'],['options','Options'],['saved','Saved']]){const b=document.createElement('button');b.textContent=n;b.dataset.t=t;b.onclick=()=>show(t);bar.appendChild(b)}
+const cards=[...document.querySelectorAll('#side .card')];cards.forEach((c,i)=>{if(i<3)c.classList.add(['t-age','t-add','t-warn'][i])});
+const row=$('clothes').parentNode,age=document.createElement('select');age.id='agesel';age.setAttribute('aria-label','Clothes age');
+for(const b of $('ageb').children)age.add(new Option(b.textContent,b.dataset.age));
+age.onchange=()=>$('ageb').querySelector(`[data-age="${age.value}"]`).click();
+const syncAge=()=>{age.value=S.len};
+const view2=document.createElement('div');view2.className='card t-view';view2.innerHTML='<div class="g2"></div>';
 const place=()=>{document.body.classList.toggle('phone',q.matches);
-  if(q.matches){bar.after($('insp'));side.appendChild($('saves'))}else{$('stage').prepend($('insp'));$('view').appendChild($('saves'))}
+  if(q.matches){side.prepend($('insp'));row.append(age);view2.firstChild.append($('clothes'),$('dims'));side.append(view2,$('saves'))}
+  else{age.remove();$('top').after($('clothes'),$('dims'));view2.remove();$('stage').prepend($('insp'));$('view').appendChild($('saves'))}
+  syncAge();
   frame()};
-show('add');q.addEventListener('change',place);place()}
+q.addEventListener('change',place);place()}
 </script>
 </body>
 </html>
