@@ -139,6 +139,8 @@ body.phone #p1{display:contents!important}
 body.phone #side select{min-height:38px}
 body.phone #add{grid-template-columns:repeat(3,minmax(0,1fr))}
 body.phone input,body.phone select,body.phone #side input,body.phone #side select{font-size:16px}
+body:not(.extras) .t-options,body:not(.extras) .t-view,body:not(.extras) #clothes,body:not(.extras) #dims{display:none!important}
+body.phone #extras{flex:none;order:1}body.phone #side .t-options,body.phone #side .t-view{order:2}
 body.phone #side .t-age{display:none}
 body.phone #agesel{flex:1.2;min-width:0;width:auto;min-height:38px;padding:4px}
 body.phone #saves{position:static;width:auto;flex:none;flex-direction:row;flex-wrap:wrap;pointer-events:auto}
@@ -807,7 +809,11 @@ render();
 minis();
 /* ---------- phone layout ---------- */
 {const q=matchMedia('(pointer:coarse), (max-width:600px)'),side=$('side');
-const cards=[...document.querySelectorAll('#side .card')];cards.forEach((c,i)=>{if(i<3)c.classList.add(['t-age','t-add','t-warn'][i])});
+const cards=[...document.querySelectorAll('#side .card')];cards.forEach((c,i)=>{c.classList.add(['t-age','t-add','t-warn'][i]||'t-options')});
+// everything that isn't needed while designing sits behind one button
+const extras=document.createElement('button');extras.id='extras';extras.textContent='More';extras.setAttribute('aria-expanded','false');
+cards[3].before(extras);
+extras.onclick=()=>{const on=document.body.classList.toggle('extras');extras.textContent=on?'Less':'More';extras.setAttribute('aria-expanded',on);if(on)extras.scrollIntoView({block:'nearest'});frame()};
 const row=$('clothes').parentNode,age=document.createElement('select');age.id='agesel';age.setAttribute('aria-label','Clothes age');
 for(const b of $('ageb').children)age.add(new Option(b.textContent,b.dataset.age));
 age.onchange=()=>$('ageb').querySelector(`[data-age="${age.value}"]`).click();
