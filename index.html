@@ -222,10 +222,68 @@ try{const s=window.claude?.hot?.data?.v===2?window.claude.hot.data:JSON.parse(lo
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?.(d=>{if(valid(d)){S=d;sel=null;render()}});
 let opened=null,dirty=false;
-const save=()=>{try{const j=JSON.stringify(S);localStorage.setItem(KEY,j);if(opened!==null&&j!==opened)dirty=true;if(dirty&&(S.who??'Ella')==='Ella')localStorage.setItem('closet-ella',j)}catch{}};
-const mark=()=>{undo.push(JSON.stringify(S));if(undo.length>60)undo.shift()};
+const save=()=>{if(ctx)return;try{const j=JSON.stringify(S);localStorage.setItem(KEY,j);if(opened!==null&&j!==opened)dirty=true;if(dirty&&(S.who??'Ella')==='Ella')localStorage.setItem('closet-ella',j)}catch{}};
+const mark=()=>{undo.push(ctx?ctx.before:JSON.stringify(S));if(undo.length>60)undo.shift()};
 
-const legged=it=>['panel','drawers','tower'].includes(it.type)&&S.sh>0&&Math.abs(it.y-S.sh)<.1&&it.d>S.sd;
+/* ---------- walls ---------- */
+// Every piece is measured from the wall it's on: x along the wall, z out from it. While one wall is being
+// worked on, the closet is turned so that wall is "the back", and whatever is on other walls gets in the way.
+let ctx=null;
+const wallOf=it=>it.wall||'back';
+const WALLNAME={back:'Back',left:'Left',right:'Right'};
+const wallMatrix=w=>{const m=new THREE.Matrix4();if(w==='left')m.makeRotationY(Math.PI/2).setPosition(0,0,S.D);if(w==='right')m.makeRotationY(-Math.PI/2).setPosition(S.W,0,0);return m};
+const nameOf=o=>o.name0||TYPES[o.type].name;
+function blockers(wall){
+  const {W,D}=S,out=[];
+  const add=(name,X0,X1,y0,y1,Z0,Z1)=>{const [x0,x1,z0,z1]=wall==='left'?[D-Z1,D-Z0,X0,X1]:wall==='right'?[Z0,Z1,W-X1,W-X0]:[X0,X1,Z0,Z1];
+    if(z0<16)out.push({virtual:true,id:0,type:'block',name0:name,x:x0,w:x1-x0,y:y0,h:y1-y0,z:z0,d:z1-z0})};
+  if(wall!=='back'&&S.sh>0&&S.sd>0)add('Step',0,W,0,S.sh,0,S.sd);
+  for(const o of S.items){const ow=wallOf(o);if(ow===wall)continue;
+    const rod=o.type==='rod',hw=rod?ageOf(lenOf(o))[2]/2:0;
+    const z0=rod?o.d-hw:zo(o),z1=rod?o.d+hw:z0+o.d,y0=rod?o.y+.65-lenOf(o):o.y,y1=rod?o.y+1:o.y+o.h,x0=o.x,x1=o.x+o.w;
+    if(ow==='back')add(TYPES[o.type].name,x0,x1,y0,y1,z0,z1);
+    else if(ow==='left')add(TYPES[o.type].name,z0,z1,y0,y1,D-x1,D-x0);
+    else add(TYPES[o.type].name,W-z1,W-z0,y0,y1,x0,x1);
+  }
+  return out;
+}
+function inWall(wall,fn){
+  if(ctx)return fn();
+  const before=JSON.stringify(S),all=S.items,dims={W:S.W,D:S.D,ow:S.ow,sh:S.sh,sd:S.sd};
+  const items=[...all.filter(o=>wallOf(o)===wall),...blockers(wall)];
+  ctx={wall,before,render:false};S.items=items;
+  if(wall!=='back')Object.assign(S,{W:dims.D,D:dims.W,ow:dims.D,sh:0,sd:0});
+  let again=false;
+  try{return fn()}finally{
+    const now=S.items.filter(o=>!o.virtual),keep=new Set(now),had=new Set(all);
+    for(const o of now)if(!had.has(o)){if(wall==='back')delete o.wall;else o.wall=wall}
+    Object.assign(S,dims);S.items=[...all.filter(o=>wallOf(o)!==wall||keep.has(o)),...now.filter(o=>!had.has(o))];
+    again=ctx.render;ctx=null;if(again)render();
+  }
+}
+const eachWall=fn=>{for(const w of ['back','left','right'])if(S.items.some(o=>wallOf(o)===w))inWall(w,()=>fn(S.items.filter(o=>!o.virtual)))};
+const tidyUp=()=>eachWall(list=>{list.forEach(clamp);list.forEach(flush)});
+// move a piece to another wall and fit it into the open space there
+function toWall(it,wall){
+  if(wallOf(it)===wall)return;mark();
+  delete it.on;delete it.dset;if(wall==='back'){delete it.wall;it.front=!!TYPES[it.type].front}else{it.wall=wall;it.front=false}
+  if(it.type!=='panel'&&it.type!=='bin')it.w=TYPES[it.type].w;
+  if(it.type!=='bin')S.items=S.items.filter(o=>o.on!==it.id);
+  // a rod starts at the same height as the highest rod already hung
+  if(it.type==='rod')it.y=Math.max(0,...S.items.filter(o=>o.type==='rod'&&o!==it).map(o=>o.y))||it.y;
+  inWall(wall,()=>{
+    if(it.type==='bin')snapBin(it,0,0);
+    else if(it.type==='panel'){ // a divider goes where it gets in the way least, closest to the middle
+      it.y=S.sh;const mid=snap((S.W-it.w)/2);let best=null;for(let x=0;x<=S.W-it.w;x+=.5){it.x=x;clamp(it);const k=warnings(true).length*1e4+Math.abs(x-mid);if(!best||k<best.k)best={k,x}}it.x=best.x}
+    else{S.items=S.items.filter(o=>o!==it);settle(it);S.items.push(it)}
+    if(it.bin&&it.type!=='bin')fill(it);
+  });
+  // turn the view so you can see the wall you just picked
+  yaw=wall==='left'?.95:wall==='right'?-.95:.38;pitch=.2;zoom=1;
+  save();render();
+}
+
+const legged=it=>!it.wall&&['panel','drawers','tower'].includes(it.type)&&S.sh>0&&Math.abs(it.y-S.sh)<.1&&it.d>S.sd;
 
 /* ---------- 3D ---------- */
 const view=$('view');
@@ -298,12 +356,13 @@ function label(text,x,y,z){
   k.fillStyle='#fff'; k.textBaseline='middle'; k.fillText(text,14,30);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));
-  s.scale.set(c.width/c.height*3.6,3.6,1); s.position.set(x,y,z); s.renderOrder=9; world.add(s);
+  s.scale.set(c.width/c.height*3.6,3.6,1); s.position.set(x,y,z); if(host)s.position.applyMatrix4(host.matrix); s.renderOrder=9; world.add(s);
 }
 const fr=v=>{const n=Math.round(v*16)/16,w=Math.floor(n);let f=Math.round((n-w)*16),d=16;while(f&&f%2==0){f/=2;d/=2}return (f?(w?w+' ':'')+f+'/'+d:''+w)+'"'};
 
+let host=null;
 function drawItem(it){
-  const g=new THREE.Group(); g.userData.id=it.id; world.add(g);
+  const g=new THREE.Group(); g.userData.id=it.id; (host||world).add(g);
   const {x,y,w,h,d}=it, on=it.id===sel, c=on?SEL:WOOD, c2=on?SEL:WOOD2;
   if(it.type==='shelf'){box(g,w,T,d,x,y,0,c);if(it.w<S.W&&!it.front&&y>=1.5)box(g,w,1.5,T,x,y-1.5,0,c2)}
   if(flatOK(it))g.position.z=zo(it);
@@ -372,7 +431,9 @@ function draw(){
   box(wg('back'),W,H,1,0,0,-1,0xf6efe8,true,see('back'));
   box(wg('left'),1,H,D,-1,0,0,0xefe6dd,true,see('left'));box(wg('right'),1,H,D,W,0,0,0xefe6dd,true,see('right'));
   if(S.sh>0&&S.sd>0)box(room,W,S.sh,S.sd,0,0,0,0xe6ddd2);
-  S.items.forEach(drawItem);
+  for(const wall of ['back','left','right']){if(!S.items.some(o=>wallOf(o)===wall))continue;
+    const m=wallMatrix(wall);host=new THREE.Group();host.applyMatrix4(m);host.updateMatrix();world.add(host);
+    inWall(wall,()=>S.items.filter(o=>!o.virtual).forEach(drawItem));host=null}
   {const [ow,oh]=opening(),off=(W-ow)/2,o=see('front'),f=new THREE.Group();world.add(f);
     {const P=0xdccfc4;box(f,off,H,.5,0,0,D,P,true,o);box(f,off,H,.5,W-off,0,D,P,true,o);box(f,ow,H-oh,.5,off,oh,D,P,true,o);
       // white casing around the opening
@@ -402,9 +463,9 @@ function frame(){
   seeBack();
   world.traverse(o=>{
     // looking down, lift off the full-width top board so you can see under it
-    if(o.userData.id){const i=S.items.find(q=>q.id===o.userData.id);if(i)o.visible=!(pitch>1&&i.type==='shelf'&&i.w>=S.W-.1&&i.y>S.H/2)}});
+    if(o.userData.id){const i=S.items.find(q=>q.id===o.userData.id);if(i)o.visible=!(pitch>1&&i.type==='shelf'&&!i.wall&&i.w>=S.W-.1&&i.y>S.H/2)}});
   const t=new THREE.Vector3(S.W/2,S.H/2,S.D/2);
-  const sp=S.items.find(i=>i.id===sel);if(sp&&zoom<1)t.lerp(new THREE.Vector3(sp.x+sp.w/2,sp.y+(sp.h||0)/2,S.D/2),Math.min(1,(1-zoom)*1.6));
+  const sp=S.items.find(i=>i.id===sel);if(sp&&zoom<1)t.lerp(new THREE.Vector3(sp.x+sp.w/2,sp.y+(sp.h||0)/2,S.D/2).applyMatrix4(wallMatrix(wallOf(sp))).setZ(sp.wall?S.D/2:S.D/2),Math.min(1,(1-zoom)*1.6));
   if(typeof dragging==='function'){const d=dragging();if(d){d.look=d.look||t.clone();t.copy(d.look)}}
   cam.position.set(t.x+dist*Math.sin(yaw)*Math.cos(pitch),t.y+dist*Math.sin(pitch),t.z+dist*Math.cos(yaw)*Math.cos(pitch));
   cam.lookAt(t); R.render(scene,cam);
@@ -427,7 +488,7 @@ const ray=new THREE.Raycaster(), pts=new Map(); let drag=null, pinch=0;
 function cast(e){const r=R.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam)}
 function hit(e,want){cast(e);for(const h of ray.intersectObjects(world.children,true)){if(!h.object.isMesh)continue;let o=h.object;while(o&&!o.userData.id)o=o.parent;if(o&&(!want||o.userData.id===want))return {id:o.userData.id,p:h.point}}return null}
 const flatOK=it=>it.type==='shelf'||it.type==='shoe';
-const zo=it=>it.type==='bin'?(it.on?it.z||0:it.y<S.sh?S.sd:it.z||0):!flatOK(it)?0:it.front?S.D-it.d:it.y<S.sh?S.sd:0;
+const zo=it=>it.virtual?it.z:it.wall?(it.type==='bin'?it.z||0:0):it.type==='bin'?(it.on?it.z||0:it.y<S.sh?S.sd:it.z||0):!flatOK(it)?0:it.front?S.D-it.d:it.y<S.sh?S.sd:0;
 const BINS={'11':[10.5,10.5,11],'13':[13,13,13]};
 // click a bin onto the nearest open shelf, cubby, stack or floor spot
 function snapBin(it,wx=it.x,wy=it.y){
@@ -472,6 +533,7 @@ function fill(h){ // put a bin in every space
 function sync(){ // bins stay with their shelf when it moves
   for(const o of S.items){if(!o.on)continue;const h=S.items.find(i=>i.id===o.on);
     if(!h||!h.bin){delete o.on;continue}
+    if(h.wall)o.wall=h.wall;else delete o.wall;
     const [bw,bd,bh]=BINS[h.bin];o.size=h.bin;o.w=bw;o.d=bd;o.h=bh;
     if(h.type==='shelf'){o.x=h.x+GAP+o.slot*(bw+GAP);o.y=h.y+T;o.z=zo(h)}
     else{const c=o.slot%h.cols,row=Math.floor(o.slot/h.cols);o.x=h.x+T+c*(bw+GAP+T)+GAP/2;o.y=h.y+row*(bh+.5+T)+T;o.z=0}
@@ -510,7 +572,7 @@ view.addEventListener('pointerdown',e=>{
   const touch=e.pointerType==='touch';
   // on touch, the picked piece can be moved even when something sits in front of it
   const mine=touch&&sel?hit(e,sel):null, g=mine||(touch?null:h);
-  if(g){sel=g.id;const it=cur(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-g.p.z);drag={tap:h?.id,plane,px:g.p.x,py:g.p.y,x:it.x,y:it.y,moved:false,sx:e.clientX,sy:e.clientY,anchors:it.type==='panel'?anchors(it):null};render()}
+  if(g){sel=g.id;const it=cur(),inv=wallMatrix(wallOf(it)).invert();g.p=g.p.clone().applyMatrix4(inv);const plane=new THREE.Plane(new THREE.Vector3(0,0,1),-g.p.z);drag={tap:h?.id,plane,inv,px:g.p.x,py:g.p.y,x:it.x,y:it.y,moved:false,sx:e.clientX,sy:e.clientY,anchors:it.type==='panel'?inWall(wallOf(it),()=>anchors(it)):null};render()}
   else drag={orbit:true,pick:h?.id,touch,ox:e.clientX,oy:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};
 });
 view.addEventListener('pointermove',e=>{
@@ -519,9 +581,11 @@ view.addEventListener('pointermove',e=>{
   if(!drag)return;
   if(drag.orbit){if(drag.touch&&!drag.moved&&Math.hypot(e.clientX-drag.ox,e.clientY-drag.oy)<8)return;drag.moved=drag.moved||!!drag.touch;yaw-=(e.clientX-drag.sx)*.008;pitch=Math.max(-.2,Math.min(1.54,pitch+(e.clientY-drag.sy)*.005));if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>1)drag.moved=true;drag.sx=e.clientX;drag.sy=e.clientY;frame();return}
   if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<(e.pointerType==='touch'?10:6))return;
-  const it=cur(),p=new THREE.Vector3();cast(e);if(!it||!ray.ray.intersectPlane(drag.plane,p))return;
+  const it=cur(),p=new THREE.Vector3();cast(e);if(!it)return;const line=ray.ray.clone().applyMatrix4(drag.inv);
+  // a wall seen almost edge on can't be dragged along reliably
+  if(Math.abs(line.direction.z)<.2||!line.intersectPlane(drag.plane,p))return;
   if(!drag.moved){mark();drag.moved=true;delete it.on}
-  it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else{clamp(it);rest(it,p.x);fitIn(it,p.x)}if(drag.anchors)reflow(it,drag.anchors);draw();
+  inWall(wallOf(it),()=>{it.x=snap(drag.x+p.x-drag.px);it.y=snap(drag.y+p.y-drag.py);if(it.type==='bin')snapBin(it);else{clamp(it);rest(it,p.x);fitIn(it,p.x)}if(drag.anchors)reflow(it,drag.anchors)});draw();
 });
 const up=e=>{pts.delete(e.pointerId);if(drag?.orbit&&!drag.moved&&(drag.pick||sel)){sel=drag.pick||null;render()}else if(drag&&!drag.orbit&&drag.moved){save();render()}else if(drag&&!drag.orbit&&drag.tap&&drag.tap!==sel){sel=drag.tap;render()}drag=null;pinch=0;$('insp').hidden=!cur();frame()};
 view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
@@ -596,7 +660,7 @@ function settle(it){
 }
 for(const [k,t] of Object.entries(TYPES)){
   const b=document.createElement('button');b.textContent=k==='hooks'||k==='bin'||k==='rod'?'+ '+(k==='rod'?'Rod':t.name):'+ '+t.name.replace('Cubby Tower','Cubbies').replace('Shoe Shelf','Shoes').replace('Shoe Organizer','Organizer');
-  b.onclick=()=>{mark();const it=make(k);it.x=['organizer','shoe','bin'].includes(k)?0:snap((S.W-it.w)/2);if(k==='panel'){it.h=Math.min(72,S.H)}clamp(it);if(k==='bin')snapBin(it,0,0);else if(k!=='panel'&&k!=='organizer')settle(it);S.items.push(it);sel=it.id;save();render()};
+  b.onclick=()=>inWall('back',()=>{mark();const it=make(k);it.x=['organizer','shoe','bin'].includes(k)?0:snap((S.W-it.w)/2);if(k==='panel'){it.h=Math.min(72,S.H)}clamp(it);if(k==='bin')snapBin(it,0,0);else if(k!=='panel'&&k!=='organizer')settle(it);S.items.push(it);sel=it.id;save();render()});
   $('add').appendChild(b);
 }
 function editor(){
@@ -608,10 +672,10 @@ function editor(){
   if(it.type!=='panel'&&!org)f.push(['w','Width',1]);
   if(it.type==='bin'){const i=f.findIndex(a=>a[0]==='w');if(i>=0)f.splice(i,1)}
   if(['panel','drawers','tower'].includes(it.type))f.push(['h','Height',1]);
-  if(it.type==='bin'){}else if(!org)f.push(['d',it.type==='rod'?'From back wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
+  if(it.type==='bin'){}else if(!org)f.push(['d',it.type==='rod'?'From wall':'Depth',1]);else f.push(['cols','Across',1],['rows','Rows',1]);
   if(it.n)f.push(['n',it.type==='drawers'?'Drawers':it.type==='hooks'?'Hooks':'Cubbies',1]);
   if(it.bin&&it.type!=='bin'){for(const k of ['w','h']){const i=f.findIndex(a=>a[0]===k);if(i>=0)f.splice(i,1)}if(it.type==='tower')f.push(['cols','Across',1])}
-  el.innerHTML=(it.type==='rod'?`<label>Clothes</label><div class="g4 ages" style="margin:2px 0 4px">${AGES.map(([v,name])=>`<button data-age="${v}"${v===lenOf(it)?' class="on"':''}>${name}</button>`).join('')}</div>`:'')+`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"${document.body.classList.contains('phone')?' readonly tabindex="-1"':''}><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'&&it.bin?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+  el.innerHTML=(it.on?'':`<div class="walls" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:2px 0 4px">${Object.entries(WALLNAME).map(([k,v])=>`<button data-wall="${k}"${k===wallOf(it)?' class="on"':''}>${v}${k==='back'?' wall':' side'}</button>`).join('')}</div>`)+(it.type==='rod'?`<label>Clothes</label><div class="g4 ages" style="margin:2px 0 4px">${AGES.map(([v,name])=>`<button data-age="${v}"${v===lenOf(it)?' class="on"':''}>${name}</button>`).join('')}</div>`:'')+`<div class="g4 flds" style="margin:4px 0 5px">${f.map(([k,l])=>`<label${k==='n'?' class="count"':''}>${l}<span class="step"><button data-k="${k}" data-s="-1" aria-label="Less ${l}">−</button><input data-k="${k}" type="number" inputmode="decimal" value="${it[k]}"${document.body.classList.contains('phone')?' readonly tabindex="-1"':''}><button data-k="${k}" data-s="1" aria-label="More ${l}">+</button></span></label>`).join('')}</div>${org||it.type==='shoe'?`<div class="g4" style="margin-bottom:5px">${Object.entries(BOX).map(([k,v])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${v[0]}</button>`).join('')}</div>`:''}${it.type==='bin'?`<div class="g2" style="margin-bottom:5px">${Object.entries(BINS).map(([k,[w,d,h]])=>`<button data-size="${k}"${k===it.size?' class="on"':''}>${k}" bin</button>`).join('')}</div>`:''}${it.type==='tower'||it.type==='shelf'?`<div class="${it.type==='shelf'?'g5':'g2'}" style="margin-bottom:5px">${Object.keys(BINS).map(k=>`<button data-fit="${k}"${it.bin===k?' class="on"':''}>${k}" bins</button>`).join('')}${it.type==='shelf'&&it.bin?`<button data-more="-1"${it.bin?'':' disabled'}>− Bin</button><button data-more="1"${it.bin?'':' disabled'}>+ Bin</button><button id="above"${it.bin?'':' disabled'}>Shelf above</button>`:''}</div>`:''}<div class="acts">${it.type==='shoe'?`<button id="flat"${it.flat?' class="on"':''}>Flat</button>`:''}${flatOK(it)?`<button id="atfront"${it.wall?' hidden':''}${it.front?' class="on"':''}>At front</button>`:''}<button id="fill"${org||it.type==='bin'||it.type==='panel'||it.bin?' hidden':''}>Fill the gap</button><button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
   const set=(k,v)=>{if(!isFinite(v))return;mark();delete it.on;if(k==='d'&&it.type==='shelf')it.dset=true;const held=it.type==='panel'&&k==='x'?anchors(it):null;it[k]=['n','cols','rows'].includes(k)?Math.max(1,Math.min(12,Math.round(v))):Math.max(k==='x'||k==='y'?0:1,v);clamp(it);if(held)reflow(it,held);if(it.bin&&it.type==='tower'&&(k==='n'||k==='cols'))fill(it);save();render()};
   el.querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{mark();it.len=S.len=+b.dataset.age;it.d=ageOf(it.len)[3];save();render()});
   el.querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>set(b.dataset.k,it[b.dataset.k]+ +b.dataset.s));
@@ -635,17 +699,22 @@ function editor(){
     const mid=it.x+it.w/2,y0=it.y,y1=it.y+Math.max(it.h,1);let l=0,r=S.W;
     for(const o of S.items){if(o===it||o.y>=y1||o.y+o.h<=y0)continue;const e=o.x+o.w;if(e<=mid)l=Math.max(l,e);else if(o.x>=mid)r=Math.min(r,o.x)}
     it.x=l;it.w=r-l;clamp(it);save();render()};
+  // every control above measures from the wall this piece is on
+  const wall=wallOf(it);
+  el.querySelectorAll('button,input').forEach(b=>{for(const ev of ['onclick','onchange']){const f=b[ev];if(f)b[ev]=e=>inWall(wall,()=>f.call(b,e))}});
+  el.querySelectorAll('[data-wall]').forEach(b=>b.onclick=()=>toWall(it,b.dataset.wall));
 }
 const inCubby=(b,t)=>b.type==='bin'&&t.type==='tower'&&b.x>=t.x-.05&&b.x+b.w<=t.x+t.w+.05&&b.y>=t.y-.05&&b.y+b.h<=t.y+t.h+.05;
 function warnings(all){
+  if(!ctx){let found=[];eachWall(()=>found.push(...warnings(all)));return all?found:[...new Set(found)]}
   const out=[],a=S.items;
   const xo=(p,q)=>p.x<q.x+q.w-.05&&q.x<p.x+p.w-.05;
   for(let i=0;i<a.length;i++){const p=a[i];
-    for(let j=i+1;j<a.length;j++){const q=a[j];if(p.type!=='rod'&&q.type!=='rod'&&!inCubby(p,q)&&!inCubby(q,p)&&xo(p,q)&&p.y<q.y+q.h-.05&&q.y<p.y+p.h-.05&&zo(p)<zo(q)+q.d-.05&&zo(q)<zo(p)+p.d-.05)out.push(`${TYPES[p.type].name} and ${TYPES[q.type].name} overlap.`)}
+    for(let j=i+1;j<a.length;j++){const q=a[j];if(!(p.virtual&&q.virtual)&&p.type!=='rod'&&q.type!=='rod'&&!inCubby(p,q)&&!inCubby(q,p)&&xo(p,q)&&p.y<q.y+q.h-.05&&q.y<p.y+p.h-.05&&zo(p)<zo(q)+q.d-.05&&zo(q)<zo(p)+p.d-.05)out.push(`${nameOf(p)} and ${nameOf(q)} overlap.`)}
     if(p.type==='rod'){
       const low=p.y+.65-lenOf(p);
       if(low<S.sh)out.push(`Clothes on the rod at ${fr(p.y)} would reach the step or floor.`);
-      for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&zo(q)+q.d>p.d-ageOf(lenOf(p))[2]/2){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${TYPES[q.type].name.toLowerCase()}.`);if(!all)break}
+      for(const q of a)if(q!==p&&xo(p,q)&&q.y<p.y+1&&q.y+q.h>low&&zo(q)+q.d>p.d-ageOf(lenOf(p))[2]/2&&zo(q)<p.d+ageOf(lenOf(p))[2]/2){out.push(`Clothes on the rod at ${fr(p.y)} would hit the ${nameOf(q).toLowerCase()}.`);if(!all)break}
     }
   }
   const [ow]=opening(),off=(S.W-ow)/2;
@@ -654,10 +723,13 @@ function warnings(all){
 }
 // move pieces to the closest open spot; only take one out when there's nowhere to put it
 function fixAll(){
-  mark();sel=null;let moved=0,removed=[];
+  mark();sel=null;eachWall(fixWall);sync();save();render();
+}
+function fixWall(){
+  let moved=0,removed=[];
   const count=()=>{sync();return warnings(true).length};
   for(let pass=0;pass<40&&count();pass++){
-    const n=count(),free=S.items.filter(i=>!i.on).sort((a,b)=>b.id-a.id),[ow]=opening(),off=(S.W-ow)/2;
+    const n=count(),free=S.items.filter(i=>!i.on&&!i.virtual).sort((a,b)=>b.id-a.id),[ow]=opening(),off=(S.W-ow)/2;
     let best=null;
     for(const c of free){
       const x0=c.x,y0=c.y,w0=c.w;
@@ -682,8 +754,7 @@ function fixAll(){
     if(!out)break;
     S.items=keep.filter(o=>o!==out.c&&o.on!==out.c.id);removed.push(TYPES[out.c.type].name.toLowerCase());
   }
-  sync();save();
-  render();
+  sync();
 }
 function supply(){
   const cut=new Map(),buy=new Map();let a34=0,a12=0,a14=0;
@@ -726,7 +797,8 @@ function pack(list,t){
 }
 let text='';
 function render(){
-  S.items.forEach(clamp);S.items.forEach(flush);sync();save();draw();editor();
+  if(ctx){ctx.render=true;return}
+  tidyUp();sync();save();draw();editor();
   const bad=warnings();$('warns').innerHTML=bad.map(w=>`<p class="warn">${w}</p>`).join('')+(bad.length?'<button id="fixit" class="main" style="width:100%;margin-top:5px">Fix it for me</button>':'');
   if(bad.length)$('fixit').onclick=fixAll;
   const s=supply();
@@ -736,7 +808,7 @@ function render(){
   $('ttl').textContent=closetOf()+' Planner';document.title=$('ttl').textContent;
   document.querySelectorAll('[data-door]').forEach(b=>b.classList.toggle('on',b.dataset.door===S.door));
 }
-const SIZES=[['cw','W',24,240],['ch','H',48,144],['cd','D',10,48],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]];
+const SIZES=[['cw','W',24,240],['ch','H',48,144],['cd','D',10,120],['cow','ow',12,240],['coh','oh',36,144],['csh','sh',0,24],['csd','sd',0,24]];
 function fillBuild(){$('backella').hidden=(S.who??'Ella')==='Ella';$('who').value=S.who&&S.who!=='Ella'&&S.who!=='My'?S.who:'';for(const [i,k] of SIZES)$(i).value=S[k]}
 $('backella').onclick=()=>{mark();let e;try{e=JSON.parse(localStorage.getItem('closet-ella'))}catch{}if(valid(e))S=e;else{Object.assign(S,{who:'Ella',W:47,H:96,D:23,ow:36,oh:80,sh:8,sd:9.5,open:false});starter()}sel=null;save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
 $('build').onclick=()=>{mark();for(const [i,k,lo,hi] of SIZES){let v=parseFloat($(i).value);if(!isFinite(v)&&lo===0)v=0;if(isFinite(v))S[k]=Math.max(lo,Math.min(hi,v))}if(!S.sh||!S.sd)S.sh=S.sd=0;S.ow=Math.min(S.ow,S.W);S.oh=Math.min(S.oh,S.H);S.who=tidy($('who').value)||'My';S.open=false;sel=null;starter();save();render();$('more').click();$('extras').click();scrollTo(0,0);$('side').scrollTop=0};
@@ -760,7 +832,7 @@ function buildSheet(){
   const v=supply(),img=snapshot(JSON.stringify(S),0,0).img;
   const at=S.items.filter(i=>i.type!=='bin').sort((a,b)=>b.y-a.y||a.x-b.x);
   $('sheet').innerHTML=`<h1>${esc(closetOf())}: ${esc(layoutName())}</h1><p>${fr(S.W)} wide, ${fr(S.H)} tall, ${fr(S.D)} deep</p>
-  <div class="cols"><img src="${img}" alt="Front view"><div><h2>Where Each Piece Goes</h2><table><tr><th>Piece</th><th>From floor</th><th>From left</th><th>Width</th></tr>${at.map(i=>`<tr><td>${TYPES[i.type].name}</td><td>${fr(i.y)}</td><td>${fr(i.x)}</td><td>${fr(i.w)}</td></tr>`).join('')}</table></div></div>
+  <div class="cols"><img src="${img}" alt="Front view"><div><h2>Where Each Piece Goes</h2><table><tr><th>Piece</th><th>From floor</th><th>Along wall</th><th>Width</th></tr>${at.map(i=>`<tr><td>${TYPES[i.type].name}${i.wall?', '+i.wall+' wall':''}</td><td>${fr(i.y)}</td><td>${fr(i.x)}</td><td>${fr(i.w)}</td></tr>`).join('')}</table></div></div>
   <h2>Shopping List And Cost Estimate</h2><table><tr><th>Qty</th><th>Item</th><th>Price each</th><th>Cost</th></tr>${v.buy.map(([k,q])=>{const p=priceOf(k);return `<tr><td>${q}</td><td>${k}</td><td>$<input data-price="${esc(p.key)}" type="number" min="0" step="0.5" value="${p.each}"></td><td>${money(q*p.each)}</td></tr>`}).join('')}<tr><th></th><th>Total</th><th></th><th>${money(totalCost(v.buy))}</th></tr></table>
   <h2>Cut Diagram</h2>${v.plans.map(diagram).join('')||'<p>Nothing to cut.</p>'}
   <h2>Cut List</h2><table><tr><th>#</th><th>Qty</th><th>Piece</th><th>Stock</th><th>Size</th></tr>${v.cut.map(([q,n,t,l,w],i)=>`<tr><td>${i+1}</td><td>${q}</td><td>${n}</td><td>${t}</td><td>${l} x ${w}</td></tr>`).join('')}</table>`;
@@ -789,6 +861,7 @@ function cleanState(o){
     for(const k of ['id','x','y','z','w','h','d','n','cols','rows','count','slot','on'])if(k in i)q[k]=Math.max(0,Math.min(1e6,num(i[k],0)));
     for(const k of ['n','cols','rows','count'])if(k in q)q[k]=Math.max(1,Math.min(12,Math.round(q[k])));
     for(const k of ['front','flat','dset'])if(k in i)q[k]=!!i[k];
+    if(i.wall==='left'||i.wall==='right')q.wall=i.wall;
     if(i.type==='rod'&&+i.len)q.len=Math.max(0,Math.min(240,+i.len));
     if(Object.hasOwn(BINS,i.bin))q.bin=String(i.bin);
     if(i.type==='bin')q.size=Object.hasOwn(BINS,i.size)?String(i.size):'11';
@@ -813,7 +886,7 @@ const keepSaved=()=>{try{localStorage.setItem(SKEY,JSON.stringify(saved))}catch{
 function snapshot(state,va=.45,vp=.18,canvas,batch){
   const keep=[S,sel,yaw,pitch,zoom,showL,showC];
   S=JSON.parse(state);sel=null;yaw=va;pitch=vp;zoom=1;showL=false;showC=true;
-  S.items.forEach(clamp);draw();
+  tidyUp();draw();
   R.setSize(360,540,false);cam.aspect=2/3;cam.updateProjectionMatrix();
   const cp=Math.cos(pitch),sn=Math.max(0,Math.sin(pitch)),tan=Math.tan(cam.fov*Math.PI/360),dist=Math.max(((S.H+6)*cp+(S.D+10)*sn)/2/tan,(S.W+10)/2/tan/cam.aspect)+S.D/2*cp+S.H/2*sn,t=new THREE.Vector3(S.W/2,S.H/2,S.D/2);
   cam.position.set(t.x+dist*Math.sin(yaw)*Math.cos(pitch),t.y+dist*Math.sin(pitch),t.z+dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(t);seeBack();R.render(scene,cam);
